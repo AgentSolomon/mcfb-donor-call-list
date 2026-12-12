@@ -27,7 +27,7 @@ p{max-width:70ch;color:var(--dim);margin:0 0 12px}
 .dayhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin:14px 0 4px}
 .list{display:grid;gap:10px}
 .row{display:grid;grid-template-columns:44px 7em minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--card);border-radius:12px;padding:10px 16px}
-.row.done{opacity:.55}
+.row.done>*:not(.note-in):not(.tp){opacity:.55}
 .row.done .why{text-decoration:line-through}
 .row input{width:24px;height:24px;accent-color:var(--rose);margin:10px}
 .row .id{font-weight:600;font-variant-numeric:tabular-nums}
@@ -38,7 +38,7 @@ p{max-width:70ch;color:var(--dim);margin:0 0 12px}
 .tag{font-size:13px;padding:4px 10px;border-radius:20px;background:var(--rose);color:#1a0f1f;font-weight:600;white-space:nowrap}
 .tag.soft{background:var(--dusk);color:#fff}.tag.thx{background:#fff;color:#1a0f1f}
 .how{font-size:13px;color:var(--dim)}
-.note-in{font:16px Inter,sans-serif;min-height:40px;border-radius:8px;border:1px solid var(--rose);background:var(--bg);color:var(--ink);padding:6px 10px;width:100%;max-width:320px}
+.note-in{grid-column:2/-1;font:16px/1.4 Inter,sans-serif;border-radius:8px;border:1px solid var(--rose);background:var(--bg);color:var(--ink);padding:10px 12px;width:100%;resize:vertical;margin:6px 0 2px}
 .out{font:14px Inter,sans-serif;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 8px;max-width:100%}
 .ai{font:600 13px Inter,sans-serif;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--rose);cursor:pointer}
 @media(max-width:640px){.row{grid-template-columns:44px minmax(0,1fr)}.row .why,.row .side,.row .tp{grid-column:2}.row .side{flex-direction:row;align-items:center;flex-wrap:wrap}}
@@ -252,10 +252,10 @@ function render(){
   let n=0;
   $('day').innerHTML=`<div class="dayhead"><h2>${day}</h2><span class="note">${NOTE[day]}</span></div>`+
     week[day].map(([k,items])=>`<h3>${esc(HEAD[k])}</h3><div class="list">`+items.map(x=>{n++;const w=why(x);
-      return `<div class="row${done[x.id]?' done':''}"><input type="checkbox" data-id="${esc(x.id)}" aria-label="Done with ${esc(x.id)}" ${done[x.id]?'checked':''}><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="side"><span class="tag ${cls[x.st]||''}">${label[x.st]}</span><span class="how">${esc(w.how)}</span><select class="out" data-id="${esc(x.id)}" aria-label="What happened with ${esc(x.id)}"><option value="">What happened?</option>${OUT.map(o=>`<option${log[x.id]&&log[x.id].o==o?' selected':''}>${esc(o)}</option>`).join('')}</select>${log[x.id]&&log[x.id].o=='Other (type it)'?`<input class="note-in" data-id="${esc(x.id)}" maxlength="200" placeholder="What happened? (no names or phone numbers)" aria-label="Note for ${esc(x.id)}" value="${esc(log[x.id].n||'')}">`:''}${sample?`<button class="ai" data-k="${esc(x.id)}" aria-expanded="${!!shown[x.id]}">${shown[x.id]?'Hide ideas':'Ideas for what to say'}</button>`:''}</span><div class="tp" id="tp-${esc(x.id)}">${shown[x.id]?esc(tps[x.id]||''):''}</div></div>`}).join('')+`</div>`).join('');
+      return `<div class="row${done[x.id]?' done':''}"><input type="checkbox" data-id="${esc(x.id)}" aria-label="Done with ${esc(x.id)}" ${done[x.id]?'checked':''}><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="side"><span class="tag ${cls[x.st]||''}">${label[x.st]}</span><span class="how">${esc(w.how)}</span><select class="out" data-id="${esc(x.id)}" aria-label="What happened with ${esc(x.id)}"><option value="">What happened?</option>${OUT.map(o=>`<option${log[x.id]&&log[x.id].o==o?' selected':''}>${esc(o)}</option>`).join('')}</select>${sample?`<button class="ai" data-k="${esc(x.id)}" aria-expanded="${!!shown[x.id]}">${shown[x.id]?'Hide ideas':'Ideas for what to say'}</button>`:''}</span>${log[x.id]&&log[x.id].o=='Other (type it)'?`<textarea class="note-in" data-id="${esc(x.id)}" maxlength="300" rows="2" placeholder="Type what happened (no names or phone numbers)" aria-label="Note for ${esc(x.id)}">${esc(log[x.id].n||'')}</textarea>`:''}<div class="tp" id="tp-${esc(x.id)}">${shown[x.id]?esc(tps[x.id]||''):''}</div></div>`}).join('')+`</div>`).join('');
   for(const c of $('day').querySelectorAll('input[type=checkbox]'))c.onchange=()=>{if(c.checked)done[c.dataset.id]=1;else{delete done[c.dataset.id];delete log[c.dataset.id]}saveDone();render()};
-  for(const c of $('day').querySelectorAll('input.note-in'))c.oninput=()=>{const l=log[c.dataset.id];if(l){l.n=c.value;saveDone()}};
-  for(const c of $('day').querySelectorAll('select.out'))c.onchange=()=>{const id=c.dataset.id;if(c.value){log[id]={o:c.value,d:today(),n:(log[id]&&log[id].n)||''};done[id]=1}else delete log[id];saveDone();render();if(c.value=='Other (type it)'){const n=$('day').querySelector(`input.note-in[data-id="${id}"]`);if(n)n.focus()}};
+  for(const c of $('day').querySelectorAll('textarea.note-in'))c.oninput=()=>{const l=log[c.dataset.id];if(l){l.n=c.value;saveDone()}};
+  for(const c of $('day').querySelectorAll('select.out'))c.onchange=()=>{const id=c.dataset.id;if(c.value){log[id]={o:c.value,d:today(),n:(log[id]&&log[id].n)||''};done[id]=1}else delete log[id];saveDone();render();if(c.value=='Other (type it)'){const n=$('day').querySelector(`textarea.note-in[data-id="${id}"]`);if(n)n.focus()}};
   for(const b of $('day').querySelectorAll('button.ai'))b.onclick=()=>talk(b);
 }
 async function talk(b){
