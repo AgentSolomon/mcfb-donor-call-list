@@ -1,0 +1,53 @@
+# Donor call list
+
+**Team:** _(team name)_
+**Problem:** Donors to call
+**Built at:** Houston Claude Code Impact Lab, December 12, 2026
+
+## In one line
+A weekly list of about 20 donor IDs for the Donor Relations Coordinator to call, thank or win back, each with a one-line reason in plain words.
+
+## Who it's for
+The part-time Donor Relations Coordinator (Tuesday to Thursday). Right now they pull lists from Raiser's Edge by hand. With this, they open one page and get this week's calls, biggest dollars first.
+
+## What it does
+It reads a Raiser's Edge export (donors, gifts, contact log). It finds the top givers: one gift of $5,000+, or $2,000+ in total. Those are 86 of 897 givers, and they bring in about 3 out of every 4 dollars. Then it flags the ones who haven't given like they usually do this year. On the sample data, 52 top givers are slipping. Last year they gave $273,550.
+
+The list has three parts:
+- **Ask:** usually give, haven't yet this year (15)
+- **Win back:** big givers quiet for over a year (3)
+- **Just say thank you:** top givers on track who have never had a call or visit (2)
+
+## How to try it
+1. Open the page: https://claude.ai/artifact/5FMoFz4Ti8Uj8VPyioegRN (or open `index.html` from this repo in a browser).
+2. It loads the sample data on its own and shows this week's list.
+3. To use a real export, click **Load your own export** and pick the donors, gifts and contact-log CSVs together. The files stay in your browser.
+4. Click **Copy this list** and paste it into an email or spreadsheet. A person decides who actually gets called.
+
+## What's real and what's faked
+**Works today:**
+- The ranking and the list, on the sample export. The numbers match the brief (369 lapsed, 9 failed cards, 33 do-not-solicit removed).
+- Loading your own CSVs in the browser. Nothing is uploaded anywhere.
+- `rank_donors.py` writes the full ranking of every donor to a CSV.
+
+**Faked or stubbed for the demo:**
+- The data is the Impact Lab's invented sample. No real donors.
+- The thresholds ($5,000 gift, $2,000 total, half of last year's pace) are our guesses. Staff should set them.
+- Property-value "wealth screening" is only an idea for later (see METHOD.md). It is not built.
+
+**Data:** `data/` holds the organizers' sample files: `donors.csv` (names removed), `gifts.csv`, `contacts.csv`.
+
+## How it works
+Claude helped design the rules and write the code. The list itself is plain math in the browser, so every number can be checked, and donor data never goes to an AI. Names are never loaded. Staff look up IDs in Raiser's Edge. Do-not-solicit donors are removed first. The full method, step by step, is in `METHOD.md`.
+
+## What the food bank would need to use this
+- A weekly Raiser's Edge export of three files (donors, gifts, contact log) with these column names, or a saved query that produces them.
+- The Donor Relations Coordinator runs it Tuesday morning.
+- The development director agrees on the thresholds.
+
+## What we'd build next
+- Split the list into Tuesday, Wednesday and Thursday piles. Add a short call script per reason, written by Claude from the numbers only (never names).
+- A local-only property-value match (county appraisal data), run on the food bank's own computer, that adds a capacity grade per donor ID.
+
+## Team
+- _(name)_, built the donor call list

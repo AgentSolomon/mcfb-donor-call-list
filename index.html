@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Donor call list</title>
+<meta name="claude:search" content="A weekly donor call list for a food bank's development team. It reads a donor database export in the browser and lists about 20 donor IDs to call, thank or win back this week, each with a plain one-line reason. Works on sample data; donors are shown by ID only.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#1a0f1f;--ink:#fff;--dim:#c9bccf;--rose:#ff8fa3;--dusk:#8f7aa8;--card:#261830;--line:#3a2845}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:28px 18px 60px}
+h1{font:300 clamp(34px,6vw,52px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 10px}
+h2{font:600 22px/1.2 "Inter Tight",Inter,sans-serif;margin:34px 0 6px}
+p{max-width:70ch;color:var(--dim);margin:0 0 12px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:22px 0}
+.fig b{display:block;font:300 44px/1 "Inter Tight",sans-serif;color:var(--rose)}
+.fig span{color:var(--dim);font-size:14px}
+.bar{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--rose)}
+.list{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:2.2em 7em minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border-radius:12px;padding:12px 16px}
+.row .n{color:var(--dusk);font-weight:600}
+.row .id{font-weight:600;font-variant-numeric:tabular-nums}
+.row .why{color:var(--ink)}
+.row .why small{display:block;color:var(--dim);font-size:13px}
+.tag{font-size:13px;padding:4px 10px;border-radius:20px;background:var(--rose);color:#1a0f1f;font-weight:600;white-space:nowrap}
+.tag.win{background:var(--dusk);color:#fff}.tag.thx{background:#fff;color:#1a0f1f}
+@media(max-width:600px){.row{grid-template-columns:2em minmax(0,1fr)}.row .why,.row .tag{grid-column:2}.row .tag{justify-self:start}}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+button,label.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.main{background:var(--rose);color:#1a0f1f;border-color:var(--rose)}
+button:focus-visible,label.btn:focus-within{outline:3px solid var(--rose);outline-offset:2px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+details{margin-top:30px;background:var(--card);border-radius:12px;padding:14px 18px}
+summary{cursor:pointer;font-weight:600}
+ol li,ul li{color:var(--dim);margin-bottom:6px}
+.note{font-size:13px;color:var(--dim)}
+#msg{min-height:1.5em;color:var(--rose)}
+</style>
+</head>
+<body>
+<main>
+<h1 id="title">Who to call this week</h1>
+<p id="lede">Loading the sample donor export…</p>
+<div class="figs" id="figs"></div>
+
+<div class="tools">
+  <button class="main" id="copy">Copy this list</button>
+  <label class="btn">Load your own export (3 CSV files)<input type="file" id="files" multiple accept=".csv"></label>
+  <button id="sample">Back to sample data</button>
+</div>
+<p id="msg" role="status"></p>
+
+<h2>Ask: they usually give, but haven't yet this year</h2>
+<p>Top givers whose gift hasn't come in yet. Biggest dollars first.</p>
+<div class="list" id="ask"></div>
+
+<h2>Win back: big givers who've gone quiet</h2>
+<p>They gave a lot before, but nothing for over a year.</p>
+<div class="list" id="win"></div>
+
+<h2>Just say thank you</h2>
+<p>Top givers who are on track but have never had a call or visit. No ask, just thanks.</p>
+<div class="list" id="thx"></div>
+
+<details>
+<summary>How the list is made (the rules)</summary>
+<ol>
+<li>Names are never loaded. Every donor is an ID like C106492. Staff look the name up in Raiser's Edge.</li>
+<li>Anyone marked do-not-solicit is removed first.</li>
+<li>Add up each donor's gifts. <b>Top givers</b>: one gift of $5,000+, or $2,000+ in total since 2024.</li>
+<li>Check each top giver against last year:
+  <ul><li><b>Due now</b>: gave last holiday season, nothing yet this year.</li>
+  <li><b>Lapsed</b>: gave last fiscal year, nothing yet this one.</li>
+  <li><b>Behind</b>: has given less than half of what they had by this date last year.</li>
+  <li><b>Card failed</b>: monthly gift stopped because the card didn't go through.</li></ul></li>
+<li>The fiscal year runs July to June. "This year" means since July 1.</li>
+<li>The list is a suggestion. A person decides who actually gets called. Nothing is sent and nothing changes in Raiser's Edge.</li>
+</ol>
+<p class="note">Sample data: invented donors from the Houston Claude Code Impact Lab (Dec 2026). To use real data, export three files from Raiser's Edge (donors, gifts, contact log) with the same column names, then use "Load your own export". The files stay in your browser.</p>
+</details>
+</main>
+<script>
+{
+const MAJOR_GIFT=5000, TOP_TOTAL=2000, N_ASK=15, N_WIN=3, N_THX=2;
+const $=s=>document.getElementById(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const usd=n=>'$'+Math.round(n).toLocaleString('en-US');
+function csv(t){
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c=='"')q=true;else if(c==','){row.push(f);f=''}
+    else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;row.push(f);f='';if(row.length>1||row[0]!=='')rows.push(row);row=[]}
+    else f+=c}
+  if(f!==''||row.length){row.push(f);rows.push(row)}
+  const h=rows.shift().map(s=>s.trim());
+  return rows.map(r=>Object.fromEntries(h.map((k,i)=>[k,(r[i]||'').trim()])));
+}
+const fyStart=d=>{const y=+d.slice(0,4),m=+d.slice(5,7);return (m>=7?y:y-1)};
+let lastText='';
+function build(donors,gifts,contacts){
+  gifts=gifts.filter(g=>g.constituent_id&&g.gift_date);
+  const asOf=gifts.reduce((m,g)=>g.gift_date>m?g.gift_date:m,'');
+  const cy=fyStart(asOf);                       // current FY started Jul 1 of cy
+  const thisFY=cy+'-07-01', lastFY=(cy-1)+'-07-01';
+  const samePt=(cy-1)+asOf.slice(4);            // same date last year
+  const holA=(cy-1)+'-10-15', holB=(cy-1)+'-12-31';
+  const P={};
+  for(const g of gifts){
+    const p=P[g.constituent_id]||(P[g.constituent_id]={total:0,largest:0,cur:0,prev:0,prevSame:0,hol:0,last:'',lastBig:''});
+    const a=parseFloat(g.amount)||0,d=g.gift_date;
+    p.total+=a;p.largest=Math.max(p.largest,a);if(d>p.last)p.last=d;
+    if(d>=thisFY)p.cur+=a;
+    else if(d>=lastFY){p.prev+=a;if(d<=samePt)p.prevSame+=a}
+    if(d>=holA&&d<=holB)p.hol+=a;
+  }
+  const touch={};
+  for(const c of contacts)if(c.contact_type&&!/thank-you card/i.test(c.contact_type))touch[c.constituent_id]=true;
+  let all=0,topSum=0,top=[];
+  for(const d of donors){
+    const p=P[d.constituent_id];if(!p)continue;
+    all+=p.total;
+    if(/^y/i.test(d.do_not_solicit||''))continue;
+    if(p.largest>=MAJOR_GIFT||p.total>=TOP_TOTAL){
+      topSum+=p.total;
+      let st='ok';
+      if(/card failed/i.test(d.monthly_status||''))st='card';
+      else if(p.prev>0&&p.cur==0)st=p.hol>0?'due':'lapsed';
+      else if(p.prev==0&&p.cur==0)st='quiet';
+      else if(p.prevSame>=500&&p.cur<0.5*p.prevSame)st='behind';
+      top.push({id:d.constituent_id,type:d.constituent_type||'',st,...p,met:!!touch[d.constituent_id],owner:d.assigned_to||''});
+    }
+  }
+  const why=x=>{
+    const extra=[x.type,x.met?'':'never had a call or visit',x.owner?'':'no staff owner'].filter(Boolean).join(' · ');
+    let s;
+    if(x.st=='due')s=`Gave ${usd(x.hol)} last holiday season. Nothing yet this year.`;
+    else if(x.st=='lapsed')s=`Gave ${usd(x.prev)} last year. Nothing yet this year.`;
+    else if(x.st=='behind')s=`Gave ${usd(x.prev)} last year. Only ${usd(x.cur)} so far this year.`;
+    else if(x.st=='card')s=`Monthly gift stopped: card didn't go through.`;
+    else if(x.st=='quiet')s=`Gave ${usd(x.total)} since 2024. Last gift ${x.last}.`;
+    else s=`Gave ${usd(x.total)} since 2024 (${usd(x.cur)} this year). On track.`;
+    return {s,extra};
+  };
+  const ask=top.filter(x=>['due','lapsed','behind','card'].includes(x.st)).sort((a,b)=>(b.prev-b.cur)-(a.prev-a.cur));
+  const win=top.filter(x=>x.st=='quiet').sort((a,b)=>b.total-a.total);
+  const thx=top.filter(x=>x.st=='ok'&&!x.met).sort((a,b)=>b.total-a.total);
+  const atRisk=top.filter(x=>x.st!='ok'),riskUsd=atRisk.reduce((s,x)=>s+x.prev,0);
+  const label={due:'Due now',lapsed:'Lapsed',behind:'Behind',card:'Card failed',quiet:'Win back',ok:'Thank you'};
+  let n=0;const lines=[];
+  const draw=(el,arr,k,cls)=>{$(el).innerHTML=arr.slice(0,k).map(x=>{n++;const w=why(x);lines.push(`${n}. ${x.id} - ${label[x.st]} - ${w.s}`);
+    return `<div class="row"><span class="n">${n}</span><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="tag ${cls}">${label[x.st]}</span></div>`}).join('')||'<p>None this week.</p>'};
+  draw('ask',ask,N_ASK,'');draw('win',win,N_WIN,'win');draw('thx',thx,N_THX,'thx');
+  lastText=`Donor call list (data through ${asOf})\n`+lines.join('\n');
+  const share=all?topSum/all:0;
+  $('lede').textContent=`${n} donor IDs to reach out to, based on gifts through ${asOf}. The top givers bring in most of the money, so they come first.`;
+  $('figs').innerHTML=[
+    [top.length,`top givers out of ${Object.keys(P).length.toLocaleString()} people and groups who gave`],
+    [Math.round(share*100)+'%',`of all the money comes from these top givers`,share],
+    [atRisk.length,`top givers haven't given like usual yet this year`],
+    [usd(riskUsd),`what those slipping givers gave last year`]
+  ].map(([b,s,bar])=>`<div class="fig"><b>${esc(b)}</b><span>${esc(s)}</span>${bar!=null?`<div class="bar"><i style="width:${Math.round(bar*100)}%"></i></div>`:''}</div>`).join('');
+}
+async function loadSample(){
+  $('msg').textContent='';
+  try{
+    const [d,g,c]=await Promise.all(['data/donors.csv','data/gifts.csv','data/contacts.csv'].map(u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r.text()})));
+    build(csv(d),csv(g),csv(c));
+  }catch(e){$('lede').textContent='Could not load the sample data. Try "Load your own export".'}
+}
+$('sample').addEventListener('click',loadSample);
+$('files').addEventListener('change',async e=>{
+  const fs=[...e.target.files];const sets={};
+  for(const f of fs){const rows=csv(await f.text());const h=Object.keys(rows[0]||{});
+    if(h.includes('gift_date'))sets.g=rows;else if(h.includes('contact_type'))sets.c=rows;else if(h.includes('constituent_id'))sets.d=rows;}
+  if(!sets.d||!sets.g){$('msg').textContent='Need at least the donors file and the gifts file (pick them together).';return}
+  $('msg').textContent='Using your files. They stay in this browser.';
+  build(sets.d,sets.g,sets.c||[]);
+  e.target.value='';
+});
+$('copy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(lastText);$('msg').textContent='Copied. Paste it into an email or a spreadsheet.'}
+  catch(e){$('msg').textContent='Copy was blocked here. Select the list and copy it by hand.'}
+});
+loadSample();
+}
+</script>
+</body>
+</html>
