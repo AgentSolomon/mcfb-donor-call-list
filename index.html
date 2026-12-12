@@ -41,6 +41,10 @@ p{max-width:70ch;color:var(--dim);margin:0 0 12px}
 .out{font:14px Inter,sans-serif;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 8px;max-width:100%}
 .ai{font:600 13px Inter,sans-serif;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--rose);cursor:pointer}
 @media(max-width:640px){.row{grid-template-columns:44px minmax(0,1fr)}.row .why,.row .side,.row .tp{grid-column:2}.row .side{flex-direction:row;align-items:center;flex-wrap:wrap}}
+.tools2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:18px 0}
+.tools2 div{display:flex;flex-direction:column;gap:6px;background:var(--card);border-radius:12px;padding:12px}
+.tools2 span{font-size:13px;color:var(--dim)}
+.tools2 button,.tools2 label.btn{text-align:center}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
 button,label.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 button.main{background:var(--rose);color:#1a0f1f;border-color:var(--rose)}
@@ -65,12 +69,12 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 <h2 style="margin-top:34px">Why these donors matter</h2>
 <div class="figs" id="figs"></div>
 
-<div class="tools">
-  <button class="main" id="copy">Copy this week's list</button>
-  <label class="btn">Load this week's files<input type="file" id="files" multiple accept=".csv"></label>
-  <button id="export">Save call notes for Raiser's Edge</button>
-  <button id="report">Write this week's update</button>
-  <button id="reset">Clear checkmarks</button>
+<div class="tools2">
+  <div><button class="main" id="copy">Copy this week's list</button><span>Copies the list so you can paste it into an email or print it.</span></div>
+  <div><label class="btn">Load this week's files<input type="file" id="files" multiple accept=".csv"></label><span>Monday: pick the 3 new files from Raiser's Edge to make a fresh list.</span></div>
+  <div><button id="export">Save call notes for Raiser's Edge</button><span>Makes a small spreadsheet of what happened on each call, to enter into Raiser's Edge.</span></div>
+  <div><button id="report">Write this week's update</button><span>Claude writes a short note to the Director about this week's calls.</span></div>
+  <div><button id="reset">Clear checkmarks</button><span>Starts the week over: unchecks every donor.</span></div>
 </div>
 <p id="msg" role="status"></p>
 <div id="reportbox" hidden><h2>This week's update (draft)</h2><p class="note">Written by Claude from totals and donor IDs only. Read it and edit before sending.</p><div class="tp" id="reporttext" style="display:block;margin:8px 0 12px"></div><button id="copyreport">Copy the update</button></div>
