@@ -42,3 +42,15 @@ python3 match_property.py sample/donor_addresses_FAKE.csv sample/FAKE_Appraisal_
 
 ## Sample files
 Everything in `sample/` is invented: fake street names ("Practice Pine Dr"), fake values, attached to the contest's invented donor IDs. No real people or places.
+
+## Foundation size (optional, organizations only)
+`foundation_size.py` grades the food bank's **foundation** donors from the IRS's free public list of nonprofits (Exempt Organizations Business Master File, `eo_tx.csv` from https://www.irs.gov/pub/irs-soi/eo_tx.csv). These are organizations, not people.
+
+```
+python3 -I foundation_size.py eo_tx.csv foundation_donors.csv foundation_bands.csv
+```
+
+- Input: the IRS file, plus a small export of foundation donors (`constituent_id`, and `ein` or `org_name`). Matching uses the EIN first, then the name.
+- Output: `constituent_id, foundation_band, private_foundation`. Band A = assets $10M+, B = $1M+, C = $250K+, D = smaller or not found. No names and no dollar amounts.
+- `private_foundation = yes` means a grant-making foundation (IRS code 04). These must file a public Form 990-PF that lists every grant they made.
+- Try it on fake data: `python3 -I foundation_size.py sample/irs_eo_FAKE.csv sample/foundation_donors_FAKE.csv out.csv`

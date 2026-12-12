@@ -56,6 +56,7 @@ Math in code, words from Claude. Every flag and number on the list is plain math
 - The development director agrees on the thresholds.
 
 ## What we'd build next
+- **Foundation donors: read their public 990-PF grant lists.** `local_match/foundation_size.py` already grades foundation donors by size from the IRS's free nonprofit list (tested on fake data). Next, read each grant-making foundation's 990-PF (free from the IRS or ProPublica's Nonprofit Explorer) to see how much it gives each year and whether it already funds other food banks. These are organizations, not people, and it runs on the food bank's own computer.
 - **Connect to Raiser's Edge through its official API (Blackbaud SKY API).** Today staff export three files each week and load them by hand. Next, the tool would pull those lists itself each Monday, read-only. Call notes would still come out as a file that a person checks and imports. Nothing would write into Raiser's Edge on its own, so a human still approves every change.
 - Read MCAD's real export format directly, and test the match rate on real addresses (with the food bank's approval).
 
