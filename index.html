@@ -129,7 +129,7 @@ function csv(t){
 const fyStart=d=>{const y=+d.slice(0,4),m=+d.slice(5,7);return (m>=7?y:y-1)};
 let done={};try{done=JSON.parse(localStorage.getItem('mcfb-done')||'{}')}catch(e){}
 const saveDone=()=>{try{localStorage.setItem('mcfb-done',JSON.stringify(done))}catch(e){}};
-const tps={};let zipMap=null,cur=null,capMap=null,week={},asOf='',day='Tuesday',sample=null;
+const tps={},shown={};let zipMap=null,cur=null,capMap=null,week={},asOf='',day='Tuesday',sample=null;
 window.claude?.use?.('sample')?.then(s=>{sample=s;if(s)render()}).catch(()=>{});
 
 function build(donors,gifts,contacts){
@@ -230,12 +230,16 @@ function render(){
   let n=0;
   $('day').innerHTML=`<div class="dayhead"><h2>${day}</h2><span class="note">${NOTE[day]}</span></div>`+
     week[day].map(([k,items])=>`<h3>${esc(HEAD[k])}</h3><div class="list">`+items.map(x=>{n++;const w=why(x);
-      return `<div class="row${done[x.id]?' done':''}"><input type="checkbox" data-id="${esc(x.id)}" aria-label="Done with ${esc(x.id)}" ${done[x.id]?'checked':''}><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="side"><span class="tag ${cls[x.st]||''}">${label[x.st]}</span><span class="how">${esc(w.how)}</span>${sample?`<button class="ai" data-k="${esc(x.id)}">Ideas for what to say</button>`:''}</span><div class="tp" id="tp-${esc(x.id)}">${esc(tps[x.id]||'')}</div></div>`}).join('')+`</div>`).join('');
+      return `<div class="row${done[x.id]?' done':''}"><input type="checkbox" data-id="${esc(x.id)}" aria-label="Done with ${esc(x.id)}" ${done[x.id]?'checked':''}><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="side"><span class="tag ${cls[x.st]||''}">${label[x.st]}</span><span class="how">${esc(w.how)}</span>${sample?`<button class="ai" data-k="${esc(x.id)}" aria-expanded="${!!shown[x.id]}">${shown[x.id]?'Hide ideas':'Ideas for what to say'}</button>`:''}</span><div class="tp" id="tp-${esc(x.id)}">${shown[x.id]?esc(tps[x.id]||''):''}</div></div>`}).join('')+`</div>`).join('');
   for(const c of $('day').querySelectorAll('input[type=checkbox]'))c.onchange=()=>{if(c.checked)done[c.dataset.id]=1;else delete done[c.dataset.id];saveDone();render()};
   for(const b of $('day').querySelectorAll('button.ai'))b.onclick=()=>talk(b);
 }
 async function talk(b){
   const x=Object.values(week).flat().flatMap(([,it])=>it).find(r=>r.id==b.dataset.k);if(!x||!sample)return;
+  if(shown[x.id]){delete shown[x.id];render();return}   // second click hides
+  shown[x.id]=1;
+  if(tps[x.id]){render();return}                          // already have them: just show
+  b.textContent='Hide ideas';
   const out=$('tp-'+x.id),w=why(x);
   // Only the donor type and numbers go to Claude. No ID, name or address.
   const facts=`Donor type: ${x.type||'unknown'}. Situation: ${w.s} Given since 2024: ${usd(x.total)}. This fiscal year: ${usd(x.cur)}. Last fiscal year: ${usd(x.prev)}. Has had a staff call or visit before: ${x.met?'yes':'no'}. Contact method: ${w.how}.`;
@@ -243,7 +247,7 @@ async function talk(b){
   try{
     const r=await sample(`You help the part-time Donor Relations Coordinator at a county food bank get ready for one short donor ${x.phone?'phone call':'note'}. Using ONLY the facts below, write exactly 3 short bullet points (start each with "- "): a warm opener that thanks them for something specific in the facts, one sentence on why now is a good time (holiday season, the food bank's work feeding neighbors), and a gentle, specific next step that fits the situation (e.g. renewing a gift, updating a card, a warehouse tour, or simply saying thanks with no ask). Plain friendly words, under 70 words total. Don't invent names, numbers, programs or facts that aren't given.\n\nFacts: ${facts}`,{modelTier:'quick',onText:({text})=>{const o=$('tp-'+x.id);if(o)o.textContent=text}});
     tps[x.id]=r.text;const o=$('tp-'+x.id);if(o)o.textContent=r.text;
-  }catch(e){out.textContent=e&&e.code=='rate_limited'?'Claude is busy. Try again in a minute.':'Couldn\'t get ideas right now.'}
+  }catch(e){delete shown[x.id];const o=$('tp-'+x.id);if(o)o.textContent=e&&e.code=='rate_limited'?'Claude is busy. Try again in a minute.':'Couldn\'t get ideas right now.';b.textContent='Ideas for what to say'}
   b.disabled=false;
 }
 async function loadSample(){
