@@ -34,7 +34,7 @@ The list has three parts:
 **Faked or stubbed for the demo:**
 - The data is the Impact Lab's invented sample. No real donors.
 - The thresholds ($5,000 gift, $2,000 total, half of last year's pace) are our guesses. Staff should set them.
-- The home-value grades on the page come from made-up addresses and a made-up property file (`local_match/sample/`). The matching script is real, but it has not been run on the real MCAD file.
+- The home-value grades on the page come from made-up addresses and a made-up property file (`local_match/sample/`). The matching script is real and has been run on the real 2026 MCAD certified roll on a local Mac: it read 300,986 property addresses in about 4 seconds. Only invented donor addresses were used, so nobody real was matched.
 
 **Data:** `data/` holds the organizers' sample files: `donors.csv` (names removed), `gifts.csv`, `contacts.csv`.
 
