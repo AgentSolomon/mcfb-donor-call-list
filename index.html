@@ -117,17 +117,17 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 <li>Anyone marked do-not-solicit is removed first.</li>
 <li>Add up each donor's gifts. <b>Top givers</b>: one gift of $5,000+, or $2,000+ in total since 2024.</li>
 <li>Check each top giver against last year:
-  <ul><li><b>Seasonal follow-up</b>: gave between Oct 15 and Dec 31 last year, nothing yet this year. Good timing to call.</li>
-  <li><b>Check in</b>: gave last year, nothing yet this year.</li>
-  <li><b>Giving follow-up</b>: has given less than half of what they had by this date last year.</li></ul>
+  <ul><li><b>Gave last holiday season</b>: gave between Oct 15 and Dec 31 last year, nothing yet this year. Good timing to call.</li>
+  <li><b>Missed this year</b>: gave last year, nothing yet this year.</li>
+  <li><b>Giving less</b>: has given less than half of what they had by this date last year.</li></ul>
   The food bank's year runs July to June, so "this year" means since July 1.</li>
-<li><b>Payment follow-up</b>: monthly donors whose card didn't go through, biggest monthly gift first.</li>
-<li><b>Welcome</b>: first gift ever came in this year, biggest first gift first.</li>
-<li><b>Reconnect</b>: top givers with nothing for over a year. <b>Thank only</b>: top givers on track who have never had a call or visit.</li>
+<li><b>Card didn't work</b>: monthly donors whose card didn't go through, biggest monthly gift first.</li>
+<li><b>New donor</b>: first gift ever came in this year, biggest first gift first.</li>
+<li><b>Quiet over a year</b>: top givers with nothing for over a year. <b>Say thanks</b>: top givers on track who have never had a call or visit.</li>
 <li><b>Three days</b>: the coordinator works Tuesday to Thursday. Tuesday gets the most important calls. Wednesday gets the next ones and card fixes. Thursday gets the easy, friendly calls.</li>
 <li><b>Call, email or card</b>: if there's no phone number on file, the row says to email or send a card instead.</li>
 <li><b>Home value grade (optional)</b>: the food bank runs a small program on its own computer that matches donor addresses to the appraisal district's property file. It gives this page only donor ID + a grade: A ($1M+ home), B ($500K+), C ($250K+), D. No names, addresses or dollar values.</li>
-<li><b>Cross-checks (optional)</b>: each donor can get up to 4 separate signs they could give more. (1) Home grade A or B from MCAD. (2) Their ZIP code gives a lot to charity, from the IRS's ZIP file, which has no names, only neighborhood totals. (3) They gave stock or through a donor-advised fund. (4) They once gave $1,000 or more. MCAD also shows if the home at that address is a homestead (the owner lives there). That's a clue, not proof the donor owns it. A donor goes in "Review opportunity" when 2 or more signs agree but they've given under $1,000.</li>
+<li><b>Cross-checks (optional)</b>: each donor can get up to 4 separate signs they could give more. (1) Home grade A or B from MCAD. (2) Their ZIP code gives a lot to charity, from the IRS's ZIP file, which has no names, only neighborhood totals. (3) They gave stock or through a donor-advised fund. (4) They once gave $1,000 or more. MCAD also shows if the home at that address is a homestead (the owner lives there). That's a clue, not proof the donor owns it. A donor goes in "Could give more" when 2 or more signs agree but they've given under $1,000.</li>
 <li><b>Ideas for what to say</b>: Claude gets only the donor type and the numbers on the row. No ID, no name, no address. It writes three short talking points. A person reads them and decides.</li>
 <li><b>Already talked to</b>: anyone with a call, meeting or tour in the last 2 weeks is skipped, so nobody gets called twice. Each row shows the last conversation and how it went.</li>
 <li><b>For the Director</b>: big givers the Development Director handles get their own tab (up to 10, biggest drop first). The coordinator hands that list over instead of calling, so Tuesday to Thursday only hold donors he can call himself.</li>
@@ -147,7 +147,7 @@ const MAJOR_GIFT=5000, TOP_TOTAL=2000;
 const PLAN={Tuesday:[['ask',8]],Wednesday:[['ask',4],['card',3]],Thursday:[['win',3],['thx',2],['new',2],['cap',2]]};
 const HEAD={ask:'Big givers who haven\'t given yet this year',card:'Monthly givers whose card didn\'t work',win:'Big givers we haven\'t heard from in over a year',thx:'Big givers to simply thank (no ask)',new:'New donors to welcome',cap:'People who could probably give more',retry:'Try again today (no answer last time)',dir:'Big givers the Development Director handles: hand these over, don\'t call',left:'Left over from earlier this week',last:'Left over from last week'};
 const NOTE={Tuesday:'Most important calls. Start at the top.',Wednesday:'More calls, then quick card fixes.',Thursday:'Easy, friendly calls.',Director:'Not calls for the coordinator. Send these IDs to the Director once a week ("Copy this week\'s list" works).'};
-const label={due:'Seasonal follow-up',lapsed:'Check in',behind:'Giving follow-up',card:'Payment follow-up',quiet:'Reconnect',ok:'Thank only',cap:'Review opportunity',new:'Welcome'};
+const label={due:'Gave last holiday season',lapsed:'Missed this year',behind:'Giving less',card:'Card didn\'t work',quiet:'Quiet over a year',ok:'Say thanks',cap:'Could give more',new:'New donor'};
 const cls={quiet:'soft',cap:'soft',new:'thx',ok:'thx'};
 const $=s=>document.getElementById(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
