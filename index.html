@@ -22,6 +22,7 @@ p{max-width:70ch;color:var(--dim);margin:0 0 12px}
 .bar{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;background:var(--rose);transition:width .3s}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+.days .short{display:none}
 .days{display:flex;gap:8px;flex-wrap:wrap;margin:26px 0 6px;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:2}
 .days button[aria-selected=true]{background:var(--rose);color:#1a0f1f;border-color:var(--rose)}
 .dayhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin:14px 0 4px}
@@ -44,7 +45,7 @@ p{max-width:70ch;color:var(--dim);margin:0 0 12px}
 .nextwk{margin-top:14px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;color:var(--dim);font-size:14px}
 .how{font-size:13px;color:var(--dim);max-width:22em;text-align:right}
 .note-in{grid-column:2/-1;font:16px/1.4 Inter,sans-serif;border-radius:8px;border:1px solid var(--rose);background:var(--bg);color:var(--ink);padding:10px 12px;width:100%;resize:vertical;margin:6px 0 2px}
-.out{font:14px Inter,sans-serif;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 8px;max-width:100%}
+.out{font:14px Inter,sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 8px;max-width:100%}
 .more{grid-column:2/-1;margin:6px 0 2px;background:transparent;padding:0}
 .more summary{font-size:14px;color:var(--rose);font-weight:600;padding:4px 0}
 .more dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:8px 0;font-size:14px}
@@ -57,7 +58,7 @@ p{max-width:70ch;color:var(--dim);margin:0 0 12px}
 .row.done .more{opacity:.55}
 @media(max-width:640px){.more .yr{grid-template-columns:minmax(0,1fr) auto}.more .yr .bar{grid-column:1/-1;order:3}}
 .ai{font:600 13px Inter,sans-serif;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--rose);cursor:pointer}
-@media(max-width:640px){.how{text-align:left}.row{grid-template-columns:44px minmax(0,1fr)}.row .why,.row .side,.row .tp{grid-column:2}.row .side{flex-direction:row;align-items:center;flex-wrap:wrap}}
+@media(max-width:640px){.days .long{display:none}.days .short{display:inline}.days button{padding:8px 12px}.how{text-align:left}.row{grid-template-columns:44px minmax(0,1fr)}.row .why,.row .side,.row .tp{grid-column:2}.row .side{flex-direction:row;align-items:center;flex-wrap:wrap}}
 .tools2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:18px 0}
 .tools2 div{display:flex;flex-direction:column;gap:6px;background:var(--card);border-radius:12px;padding:12px}
 .tools2 span{font-size:13px;color:var(--dim)}
@@ -73,12 +74,15 @@ summary{cursor:pointer;font-weight:600}
 ol li,ul li{color:var(--dim);margin-bottom:6px}
 .note{font-size:13px;color:var(--dim)}
 #msg{min-height:1.5em;color:var(--rose)}
+.sample{display:inline-block;background:#3a2a12;color:#ffd58a;border:1px solid #6b5020;border-radius:8px;padding:4px 10px;font-size:14px;margin:0 0 10px}
 </style>
 </head>
 <body>
 <main>
 <h1>Who to call this week</h1>
-<p><b>How to use:</b> 1. Pick today's tab. 2. Reach out to each donor, top to bottom. 3. Check the box when you're done.</p>
+<p id="samplebar" class="sample">Sample data: these donors are made up.</p>
+<p><b>How to use:</b> 1. Pick today's tab. 2. Look up each donor ID in Raiser's Edge. 3. Reach out, then pick what happened (that checks the box for you).</p>
+<p class="note">Results are saved in this browser. Nothing goes into Raiser's Edge by itself.</p>
 <p id="lede">Loading…</p>
 
 <div class="days" role="tablist" id="tabs"></div>
@@ -123,7 +127,7 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 <li><b>Three days</b>: the coordinator works Tuesday to Thursday. Tuesday gets the most important calls. Wednesday gets the next ones and card fixes. Thursday gets the easy, friendly calls.</li>
 <li><b>Call, email or card</b>: if there's no phone number on file, the row says to email or send a card instead.</li>
 <li><b>Home value grade (optional)</b>: the food bank runs a small program on its own computer that matches donor addresses to the appraisal district's property file. It gives this page only donor ID + a grade: A ($1M+ home), B ($500K+), C ($250K+), D. No names, addresses or dollar values.</li>
-<li><b>Cross-checks (optional)</b>: each donor can get up to 4 separate signs they could give more. (1) Home grade A or B from MCAD. (2) Their ZIP code gives a lot to charity, from the IRS's ZIP file, which has no names, only neighborhood totals. (3) They gave stock or through a donor-advised fund. (4) They once gave $1,000 or more. MCAD also tells us if the owner lives at the address, which confirms the address on file is still good. A donor goes in "Could give more" when 2 or more signs agree but they've given under $1,000.</li>
+<li><b>Cross-checks (optional)</b>: each donor can get up to 4 separate signs they could give more. (1) Home grade A or B from MCAD. (2) Their ZIP code gives a lot to charity, from the IRS's ZIP file, which has no names, only neighborhood totals. (3) They gave stock or through a donor-advised fund. (4) They once gave $1,000 or more. MCAD also shows if the home at that address is a homestead (the owner lives there). That's a clue, not proof the donor owns it. A donor goes in "Could give more" when 2 or more signs agree but they've given under $1,000.</li>
 <li><b>Ideas for what to say</b>: Claude gets only the donor type and the numbers on the row. No ID, no name, no address. It writes three short talking points. A person reads them and decides.</li>
 <li><b>Already talked to</b>: anyone with a call, meeting or tour in the last 2 weeks is skipped, so nobody gets called twice. Each row shows the last conversation and how it went.</li>
 <li><b>For the Director</b>: big givers the Development Director handles get their own tab (up to 10, biggest drop first). The coordinator hands that list over instead of calling, so Tuesday to Thursday only hold donors he can call himself.</li>
@@ -198,6 +202,7 @@ function build(donors,gifts,contacts){
     p.gl.push([g.gift_date,parseFloat(g.amount)||0,g.payment_method||'']);{const f=fyStart(g.gift_date)+1;p.fy[f]=(p.fy[f]||0)+(parseFloat(g.amount)||0)}
     if(/stock|daf/i.test(g.payment_method||'')&&!p.vehicle)p.vehicle=/stock/i.test(g.payment_method)?'stock':'donor-advised fund';
     const a=parseFloat(g.amount)||0,d=g.gift_date;
+    if(/in-kind/i.test(g.payment_method||'')){if(!p.food||d>p.food.d)p.food={d,what:(g.gift_type||'In-kind gift').replace(/^in-kind /i,'')};continue}   // food drives aren't cash, but they are support
     p.total+=a;p.largest=Math.max(p.largest,a);if(d>p.last)p.last=d;if(d<p.first){p.first=d;p.firstAmt=a}else if(d==p.first)p.firstAmt+=a;
     if(d>=thisFY)p.cur+=a;else if(d>=lastFY){p.prev+=a;if(d<=samePt)p.prevSame+=a}
     if(d>=holA&&d<=holB)p.hol+=a;
@@ -227,7 +232,7 @@ function build(donors,gifts,contacts){
       topSum+=p.total;
       let st='ok';
       if(p.prev>0&&p.cur==0)st=p.hol>0?'due':'lapsed';
-      else if(p.prev==0&&p.cur==0)st='quiet';
+      else if(p.prev==0&&p.cur==0)st=p.food&&p.food.d>=lastFY?'ok':'quiet';
       else if(p.prevSame>=500&&p.cur<0.5*p.prevSame)st='behind';
       top.push({...base,st});BASE[id]={...base,st};
     }
@@ -289,6 +294,7 @@ function more(x){
     ['Total since 2024',`${usd(x.total)} in ${gl.length} gift${gl.length==1?'':'s'} · biggest ${usd(x.largest)}`],
     usual?['Usually gives in',usual]:null,
     pm?['Usually pays by',pm[0]]:null,
+    (()=>{const sg=signs(x);return sg.n||sg.addr?['Background clues (not proof)',[sg.n?`${sg.n} of ${sg.max}: ${sg.L.join(', ')}`:'',sg.addr?'address matches a homestead (MCAD)':''].filter(Boolean).join(' · ')]:null})(),
     (x.vol||x.events)?['Also',[x.vol?`volunteered ${x.vol} hours this year`:'',x.events?`came to ${x.events} event${x.events==1?'':'s'}`:''].filter(Boolean).join(' · ')]:null
   ].filter(Boolean);
   const bars=yrs.map(y=>`<div class="yr"><span>${yl(y)}</span><div class="bar"><i style="width:${Math.round((x.fy[y]||0)/mx*100)}%"></i></div><b>${usd(x.fy[y]||0)}</b></div>`).join('');
@@ -313,30 +319,34 @@ function pref(x){
   return ''}
 function why(x){
   const sg=signs(x);
-  const extra=[x.type,sg.addr?'address matches a homestead (MCAD)':'',x.talk?`last talk ${x.talk.date}: ${x.talk.outcome||x.talk.what}`:'never had a call or visit',x.owner?'handled by '+x.owner:'not assigned to anyone'].filter(Boolean).join(' · ');
+  const extra=[x.type,x.talk?`last contact ${x.talk.date}: ${x.talk.outcome||x.talk.what}`:'no conversation on record',x.owner?'handled by '+x.owner:'not assigned to anyone'].filter(Boolean).join(' · ');
   let s;
-  if(x.st=='due')s=`Gave ${usd(x.hol)} last holiday season. Nothing yet this year.`;
-  else if(x.st=='lapsed')s=`Gave ${usd(x.prev)} last year. Nothing yet this year.`;
-  else if(x.st=='behind')s=`Gave ${usd(x.prev)} last year. Only ${usd(x.cur)} so far this year.`;
+  if(x.st=='due')s=`Gave ${usd(x.hol)} last holiday season. No gift since July 1.`;
+  else if(x.st=='lapsed')s=`Gave ${usd(x.prev)} last year. No gift since July 1.`;
+  else if(x.st=='behind')s=`Gave ${usd(x.prev)} last year. ${usd(x.cur)} since July 1, less than this time last year.`;
   else if(x.st=='card')s=`Gives ${usd(x.monthly)} a month, but the card didn't go through.`;
-  else if(x.st=='new')s=`First gift ever: ${usd(x.firstAmt)} on ${x.first}.${x.total>x.firstAmt?` ${usd(x.total)} so far.`:''}`;
+  else if(x.st=='new')s=`First recorded gift: ${usd(x.firstAmt)} on ${x.first}.${x.total>x.firstAmt?` ${usd(x.total)} so far.`:''}`;
   else if(x.st=='cap')s=`${sg.n} of ${sg.max} signs say they could give more: ${sg.L.join(', ')}. Has given ${usd(x.total)} since 2024.`;
-  else if(x.st=='quiet')s=`Gave ${usd(x.total)} since 2024. Last gift ${x.last}.`;
-  else s=`Gave ${usd(x.total)} since 2024 (${usd(x.cur)} this year). On track.`;
+  else if(x.st=='quiet')s=`Gave ${usd(x.total)} since 2024. Last money gift ${x.last}.`;
+  else s=`Gave ${usd(x.total)} since 2024 (${usd(x.cur)} since July 1).`;
+  if(x.food&&x.food.d>=(fyStart(asOf)-1)+'-07-01'){const lb=(x.food.what.match(/[\d,]+\s*lb/i)||[''])[0];
+    if(x.food.d>=fyStart(asOf)+'-07-01')s=s.replace('No gift since July 1','No money given since July 1');
+    s+=` Also gave food${lb?' ('+lb+')':''} on ${x.food.d}.`}
   const pf=pref(x);
   const best={email:x.email?'Best way: email. They asked not to be called.':'Best way: a letter. They asked not to be called.',mail:'Best way: a letter. They asked for mail only.',nopickup:x.email?'Best way: email. Calls usually go unanswered.':'Best way: a card. Calls usually go unanswered.',inperson:'Best way: in person. Invite them to a tour or event.'}[pf]||'';
   let how=/director/i.test(x.owner)?'Pass to Development Director':x.phone?'Call':x.email?'Email (no phone on file)':'Send a card (no phone or email)';
   if(best)how=/director/i.test(x.owner)?how+'. '+best:best;
   const cross=(capMap||zipMap)&&x.st!='cap'&&sg.n?`Signs they could give more: ${sg.n} of ${sg.max} (${sg.L.join(', ')})`:'';
-  return {s,extra:[extra,cross].filter(Boolean).join(' · '),how};
+  return {s,extra,how};
 }
 function render(){
   const days=Object.keys(week);if(!days.length)return;
   const count=d=>view(d).reduce((n,[,it])=>n+it.length,0);
   const doneIn=d=>view(d).reduce((n,[,it])=>n+it.filter(x=>done[x.id]).length,0);
   const total=days.reduce((n,d)=>n+count(d),0),fin=days.reduce((n,d)=>n+doneIn(d),0);
-  $('lede').textContent=`${total} donors this week. ${fin} done so far. (Gifts counted through ${asOf}.${skipped.length?` Skipped ${skipped.length} someone already talked to in the last 2 weeks.`:''})`;
-  $('tabs').innerHTML=days.map(d=>`<button role="tab" id="t-${d}" aria-selected="${d==day}">${d=='Director'?'For the Director':d} · ${doneIn(d)}/${count(d)}</button>`).join('');
+  const dn=week.Director?count('Director'):0,mine=total-dn,nice=new Date(asOf+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  $('lede').textContent=`${mine} donors for you this week${dn?` · ${dn} for the Director`:''}. ${fin} done so far. Gifts through ${nice}. The giving year starts July 1.${skipped.length?` ${skipped.length} donor${skipped.length==1?' was':'s were'} left off because someone talked to them in the last 2 weeks.`:''}`;
+  $('tabs').innerHTML=days.map(d=>`<button role="tab" id="t-${d}" aria-selected="${d==day}"><span class="long">${d=='Director'?'For the Director':d}</span><span class="short">${d=='Director'?'Director':d.slice(0,3)}</span> · ${doneIn(d)}/${count(d)}</button>`).join('');
   for(const d of days)$('t-'+d).onclick=()=>{day=d;render()};
   let n=0;
   $('day').innerHTML=`<div class="dayhead"><h2>${day=='Director'?'For the Director':day}</h2><span class="note">${NOTE[day]}</span></div>`+
@@ -385,7 +395,7 @@ async function loadSample(){
     const [d,g,c]=await Promise.all(['data/donors.csv','data/gifts.csv','data/contacts.csv'].map(u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r.text()})));
     // The sample also turns on both cross-checks so the demo shows everything.
     try{const [cb,zg]=await Promise.all(['data/capacity_bands.csv','data/zip_giving.csv'].map(u=>fetch(u).then(r=>r.ok?r.text():'')));if(cb){setCap(csv(cb));capSample=true}if(zg)setZip(csv(zg))}catch(e){}
-    build(csv(d),csv(g),csv(c));
+    build(csv(d),csv(g),csv(c));$('samplebar').hidden=false;
   }catch(e){$('lede').textContent='Could not load the sample data. Try "Load your own files".'}
 }
 let capSample=false;
@@ -445,6 +455,7 @@ $('files').addEventListener('change',async e=>{
   if(!sets.d&&!sets.g&&(capMap||zipMap)&&cur){$('msg').textContent='Added your cross-check file.';build(...cur);return}
   if(!sets.d||!sets.g||!sets.c){$('msg').textContent='Need all 3 files from Raiser\'s Edge: donors, gifts and contact notes (pick them together). Without contact notes the list can\'t skip people who were just called.';return}
   if(capSample&&!sawCap){capMap=null;capSample=false}   // never mix made-up sample grades with real files
+  $('samplebar').hidden=true;
   $('msg').textContent='Using your files. They stay in this browser.'+(dropped.size?` Removed private columns: ${[...dropped].join(', ')}.`:'');
   const carry=Object.keys(move).filter(id=>move[id].to=='next');
   build(sets.d,sets.g,sets.c||[]);
