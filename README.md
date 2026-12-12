@@ -5,7 +5,7 @@
 **Built at:** Houston Claude Code Impact Lab, December 12, 2026
 
 ## In one line
-A weekly list of about 20 donor IDs for the Donor Relations Coordinator to call, thank or win back, each with a one-line reason in plain words.
+A weekly list of about 23 donor IDs for the part-time Donor Relations Coordinator. It's split into Tuesday, Wednesday and Thursday piles, and each ID has a one-line reason in plain words.
 
 ## Who it's for
 The part-time Donor Relations Coordinator (Tuesday to Thursday). Right now they pull lists from Raiser's Edge by hand. With this, they open one page and get this week's calls, biggest dollars first.
@@ -13,10 +13,12 @@ The part-time Donor Relations Coordinator (Tuesday to Thursday). Right now they 
 ## What it does
 It reads a Raiser's Edge export (donors, gifts, contact log). It finds the top givers: one gift of $5,000+, or $2,000+ in total. Those are 86 of 897 givers, and they bring in about 3 out of every 4 dollars. Then it flags the ones who haven't given like they usually do this year. On the sample data, 52 top givers are slipping. Last year they gave $273,550.
 
-The list has three parts:
-- **Ask:** usually give, haven't yet this year (15)
-- **Win back:** big givers quiet for over a year (3)
-- **Just say thank you:** top givers on track who have never had a call or visit (2)
+The week is split into the coordinator's three days:
+- **Tuesday:** the 8 biggest asks (top givers who usually give and haven't yet this year)
+- **Wednesday:** 4 more asks, plus 3 monthly donors whose card failed
+- **Thursday:** lighter calls. That's 3 win-backs (big givers quiet for over a year), 2 thank-yous (top givers who have never had a call), and 3 welcome calls for first-time donors. If home-value grades are loaded, it adds 3 "could give more" donors.
+
+Each row says whether to **call, email or send a card**, based on what contact info is on file. It has a **done checkbox** (saved in that browser) and an **"Ideas for what to say"** button. That button asks Claude for three talking points.
 
 ## How to try it
 1. Open the page: https://claude.ai/artifact/5FMoFz4Ti8Uj8VPyioegRN (or open `index.html` from this repo in a browser).
@@ -39,7 +41,7 @@ The list has three parts:
 **Data:** `data/` holds the organizers' sample files: `donors.csv` (names removed), `gifts.csv`, `contacts.csv`.
 
 ## How it works
-Claude helped design the rules and write the code. The list itself is plain math in the browser, so every number can be checked, and donor data never goes to an AI. Names are never loaded. The home-value match runs offline on the food bank's computer, so addresses never leave the building. Staff look up IDs in Raiser's Edge. Do-not-solicit donors are removed first. The full method, step by step, is in `METHOD.md`.
+Math in code, words from Claude. Every flag and number on the list is plain math in the browser, so it can be checked. Claude only writes the optional talking points, and it gets just the donor type and the numbers on that row (no ID, name or address). Claude also helped design the rules and build the tool. Names are never loaded. The home-value match runs offline on the food bank's computer, so addresses never leave the building. Staff look up IDs in Raiser's Edge. Do-not-solicit donors are removed first. The full method, step by step, is in `METHOD.md`.
 
 ## What the food bank would need to use this
 - A weekly Raiser's Edge export of three files (donors, gifts, contact log) with these column names, or a saved query that produces them.
@@ -47,7 +49,7 @@ Claude helped design the rules and write the code. The list itself is plain math
 - The development director agrees on the thresholds.
 
 ## What we'd build next
-- Split the list into Tuesday, Wednesday and Thursday piles. Add a short call script per reason, written by Claude from the numbers only (never names).
+- Let the coordinator log the call result (left voicemail, will give, etc.) and carry unfinished calls to next week.
 - Read MCAD's real export format directly, and test the match rate on real addresses (with the food bank's approval).
 
 ## Team
