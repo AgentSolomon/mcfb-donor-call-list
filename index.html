@@ -49,8 +49,9 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 
 <div class="tools">
   <button class="main" id="copy">Copy this list</button>
-  <label class="btn">Load your own export (3 CSV files)<input type="file" id="files" multiple accept=".csv"></label>
+  <label class="btn">Load your own files<input type="file" id="files" multiple accept=".csv"></label>
   <button id="sample">Back to sample data</button>
+  <button id="capsample">Add sample home-value grades</button>
 </div>
 <p id="msg" role="status"></p>
 
@@ -66,6 +67,12 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 <p>Top givers who are on track but have never had a call or visit. No ask, just thanks.</p>
 <div class="list" id="thx"></div>
 
+<section id="capsec" hidden>
+<h2>Could give more</h2>
+<p>Their home value grade is A or B, but they've given less than $1,000. Worth a warehouse tour or a get-to-know-you call. No big ask yet.</p>
+<div class="list" id="cap"></div>
+</section>
+
 <details>
 <summary>How the list is made (the rules)</summary>
 <ol>
@@ -78,6 +85,7 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
   <li><b>Behind</b>: has given less than half of what they had by this date last year.</li>
   <li><b>Card failed</b>: monthly gift stopped because the card didn't go through.</li></ul></li>
 <li>The fiscal year runs July to June. "This year" means since July 1.</li>
+<li><b>Home value grade (optional)</b>: the food bank runs a small program on its own computer that matches donor addresses to the appraisal district's property file. It hands this page only donor ID + a grade: A ($1M+ home), B ($500K+), C ($250K+), D. No names, addresses or dollar values.</li>
 <li>The list is a suggestion. A person decides who actually gets called. Nothing is sent and nothing changes in Raiser's Edge.</li>
 </ol>
 <p class="note">Sample data: invented donors from the Houston Claude Code Impact Lab (Dec 2026). To use real data, export three files from Raiser's Edge (donors, gifts, contact log) with the same column names, then use "Load your own export". The files stay in your browser.</p>
@@ -85,7 +93,7 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 </main>
 <script>
 {
-const MAJOR_GIFT=5000, TOP_TOTAL=2000, N_ASK=15, N_WIN=3, N_THX=2;
+const MAJOR_GIFT=5000, TOP_TOTAL=2000, N_ASK=15, N_WIN=3, N_THX=2, N_CAP=5;
 const $=s=>document.getElementById(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const usd=n=>'$'+Math.round(n).toLocaleString('en-US');
@@ -101,8 +109,9 @@ function csv(t){
   return rows.map(r=>Object.fromEntries(h.map((k,i)=>[k,(r[i]||'').trim()])));
 }
 const fyStart=d=>{const y=+d.slice(0,4),m=+d.slice(5,7);return (m>=7?y:y-1)};
-let lastText='';
+let lastText='',cur=null,capMap=null;
 function build(donors,gifts,contacts){
+  cur=[donors,gifts,contacts];
   gifts=gifts.filter(g=>g.constituent_id&&g.gift_date);
   const asOf=gifts.reduce((m,g)=>g.gift_date>m?g.gift_date:m,'');
   const cy=fyStart(asOf);                       // current FY started Jul 1 of cy
@@ -136,12 +145,13 @@ function build(donors,gifts,contacts){
     }
   }
   const why=x=>{
-    const extra=[x.type,x.met?'':'never had a call or visit',x.owner?'':'no staff owner'].filter(Boolean).join(' · ');
+    const extra=[x.type,capMap&&capMap[x.id]&&capMap[x.id]!='no match'?'home grade '+capMap[x.id]:'',x.met?'':'never had a call or visit',x.owner?'':'no staff owner'].filter(Boolean).join(' · ');
     let s;
     if(x.st=='due')s=`Gave ${usd(x.hol)} last holiday season. Nothing yet this year.`;
     else if(x.st=='lapsed')s=`Gave ${usd(x.prev)} last year. Nothing yet this year.`;
     else if(x.st=='behind')s=`Gave ${usd(x.prev)} last year. Only ${usd(x.cur)} so far this year.`;
     else if(x.st=='card')s=`Monthly gift stopped: card didn't go through.`;
+    else if(x.st=='cap')s=`Home grade ${x.grade}, but has given ${usd(x.total)} since 2024.`;
     else if(x.st=='quiet')s=`Gave ${usd(x.total)} since 2024. Last gift ${x.last}.`;
     else s=`Gave ${usd(x.total)} since 2024 (${usd(x.cur)} this year). On track.`;
     return {s,extra};
@@ -149,12 +159,17 @@ function build(donors,gifts,contacts){
   const ask=top.filter(x=>['due','lapsed','behind','card'].includes(x.st)).sort((a,b)=>(b.prev-b.cur)-(a.prev-a.cur));
   const win=top.filter(x=>x.st=='quiet').sort((a,b)=>b.total-a.total);
   const thx=top.filter(x=>x.st=='ok'&&!x.met).sort((a,b)=>b.total-a.total);
+  const capList=[];
+  if(capMap)for(const d of donors){const p=P[d.constituent_id],g=capMap[d.constituent_id];
+    if(p&&(g=='A'||g=='B')&&p.total<1000&&!/^y/i.test(d.do_not_solicit||''))capList.push({id:d.constituent_id,type:d.constituent_type||'',st:'cap',grade:g,...p,met:!!touch[d.constituent_id],owner:d.assigned_to||''})}
+  capList.sort((a,b)=>a.grade.localeCompare(b.grade)||b.total-a.total);
   const atRisk=top.filter(x=>x.st!='ok'),riskUsd=atRisk.reduce((s,x)=>s+x.prev,0);
-  const label={due:'Due now',lapsed:'Lapsed',behind:'Behind',card:'Card failed',quiet:'Win back',ok:'Thank you'};
+  const label={due:'Due now',lapsed:'Lapsed',behind:'Behind',card:'Card failed',quiet:'Win back',ok:'Thank you',cap:'Could give more'};
   let n=0;const lines=[];
   const draw=(el,arr,k,cls)=>{$(el).innerHTML=arr.slice(0,k).map(x=>{n++;const w=why(x);lines.push(`${n}. ${x.id} - ${label[x.st]} - ${w.s}`);
     return `<div class="row"><span class="n">${n}</span><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="tag ${cls}">${label[x.st]}</span></div>`}).join('')||'<p>None this week.</p>'};
   draw('ask',ask,N_ASK,'');draw('win',win,N_WIN,'win');draw('thx',thx,N_THX,'thx');
+  $('capsec').hidden=!capMap;if(capMap)draw('cap',capList,N_CAP,'win');
   lastText=`Donor call list (data through ${asOf})\n`+lines.join('\n');
   const share=all?topSum/all:0;
   $('lede').textContent=`${n} donor IDs to reach out to, based on gifts through ${asOf}. The top givers bring in most of the money, so they come first.`;
@@ -172,11 +187,18 @@ async function loadSample(){
     build(csv(d),csv(g),csv(c));
   }catch(e){$('lede').textContent='Could not load the sample data. Try "Load your own export".'}
 }
-$('sample').addEventListener('click',loadSample);
+$('sample').addEventListener('click',()=>{capMap=null;loadSample()});
+const setCap=rows=>{capMap=Object.fromEntries(rows.map(r=>[r.constituent_id,r.capacity_band]))};
+$('capsample').addEventListener('click',async()=>{
+  try{setCap(csv(await (await fetch('data/capacity_bands.csv')).text()));$('msg').textContent='Added sample home-value grades (made-up addresses and values).';if(cur)build(...cur)}
+  catch(e){$('msg').textContent='Could not load the sample grades.'}
+});
 $('files').addEventListener('change',async e=>{
   const fs=[...e.target.files];const sets={};
   for(const f of fs){const rows=csv(await f.text());const h=Object.keys(rows[0]||{});
-    if(h.includes('gift_date'))sets.g=rows;else if(h.includes('contact_type'))sets.c=rows;else if(h.includes('constituent_id'))sets.d=rows;}
+    if(h.includes('capacity_band'))setCap(rows);
+    else if(h.includes('gift_date'))sets.g=rows;else if(h.includes('contact_type'))sets.c=rows;else if(h.includes('constituent_id'))sets.d=rows;}
+  if(!sets.d&&!sets.g&&capMap&&cur){$('msg').textContent='Added your home-value grades.';build(...cur);e.target.value='';return}
   if(!sets.d||!sets.g){$('msg').textContent='Need at least the donors file and the gifts file (pick them together).';return}
   $('msg').textContent='Using your files. They stay in this browser.';
   build(sets.d,sets.g,sets.c||[]);

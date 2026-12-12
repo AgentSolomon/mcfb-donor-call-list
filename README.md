@@ -29,16 +29,17 @@ The list has three parts:
 - The ranking and the list, on the sample export. The numbers match the brief (369 lapsed, 9 failed cards, 33 do-not-solicit removed).
 - Loading your own CSVs in the browser. Nothing is uploaded anywhere.
 - `rank_donors.py` writes the full ranking of every donor to a CSV.
+- `local_match/match_property.py` matches donor addresses to an appraisal-district property file **on the food bank's own computer**. It outputs only donor ID + home value grade (A to D), and the page uses those grades to add a "Could give more" pile.
 
 **Faked or stubbed for the demo:**
 - The data is the Impact Lab's invented sample. No real donors.
 - The thresholds ($5,000 gift, $2,000 total, half of last year's pace) are our guesses. Staff should set them.
-- Property-value "wealth screening" is only an idea for later (see METHOD.md). It is not built.
+- The home-value grades on the page come from made-up addresses and a made-up property file (`local_match/sample/`). The matching script is real, but it has not been run on the real MCAD file.
 
 **Data:** `data/` holds the organizers' sample files: `donors.csv` (names removed), `gifts.csv`, `contacts.csv`.
 
 ## How it works
-Claude helped design the rules and write the code. The list itself is plain math in the browser, so every number can be checked, and donor data never goes to an AI. Names are never loaded. Staff look up IDs in Raiser's Edge. Do-not-solicit donors are removed first. The full method, step by step, is in `METHOD.md`.
+Claude helped design the rules and write the code. The list itself is plain math in the browser, so every number can be checked, and donor data never goes to an AI. Names are never loaded. The home-value match runs offline on the food bank's computer, so addresses never leave the building. Staff look up IDs in Raiser's Edge. Do-not-solicit donors are removed first. The full method, step by step, is in `METHOD.md`.
 
 ## What the food bank would need to use this
 - A weekly Raiser's Edge export of three files (donors, gifts, contact log) with these column names, or a saved query that produces them.
@@ -47,7 +48,7 @@ Claude helped design the rules and write the code. The list itself is plain math
 
 ## What we'd build next
 - Split the list into Tuesday, Wednesday and Thursday piles. Add a short call script per reason, written by Claude from the numbers only (never names).
-- A local-only property-value match (county appraisal data), run on the food bank's own computer, that adds a capacity grade per donor ID.
+- Read MCAD's real export format directly, and test the match rate on real addresses (with the food bank's approval).
 
 ## Team
 - _(name)_, built the donor call list
