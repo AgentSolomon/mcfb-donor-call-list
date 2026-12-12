@@ -71,11 +71,12 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 </div>
 <p id="msg" role="status"></p>
 <details>
-<summary>Demo buttons</summary>
+<summary>Demo</summary>
+<p class="note">The sample uses invented donors. Home-value grades are made up too. Neighborhood giving is real IRS data by ZIP code (2023 tax year, no names).</p>
 <div class="tools">
   <button id="sample">Back to sample data</button>
-  <button id="capsample">Add sample home-value grades</button>
-  <button id="zipreal">Add neighborhood giving (real IRS data)</button>
+  <button id="capsample" hidden>Add sample home-value grades</button>
+  <button id="zipreal" hidden>Add neighborhood giving (real IRS data)</button>
 </div>
 </details>
 
@@ -249,12 +250,14 @@ async function loadSample(){
   $('msg').textContent='';
   try{
     const [d,g,c]=await Promise.all(['data/donors.csv','data/gifts.csv','data/contacts.csv'].map(u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r.text()})));
+    // The sample also turns on both cross-checks so the demo shows everything.
+    try{const [cb,zg]=await Promise.all(['data/capacity_bands.csv','data/zip_giving.csv'].map(u=>fetch(u).then(r=>r.ok?r.text():'')));if(cb)setCap(csv(cb));if(zg)setZip(csv(zg))}catch(e){}
     build(csv(d),csv(g),csv(c));
   }catch(e){$('lede').textContent='Could not load the sample data. Try "Load your own files".'}
 }
 const setCap=rows=>{capMap=Object.fromEntries(rows.map(r=>[r.constituent_id,{band:r.capacity_band,hs:r.homestead||''}]))};
 const setZip=rows=>{zipMap=Object.fromEntries(rows.map(r=>[String(r.zip).padStart(5,'0'),{grade:r.giving_grade,gift:+r.avg_gift}]))};
-$('sample').addEventListener('click',()=>{capMap=null;zipMap=null;loadSample()});
+$('sample').addEventListener('click',()=>{loadSample()});
 $('capsample').addEventListener('click',async()=>{
   try{setCap(csv(await (await fetch('data/capacity_bands.csv')).text()));$('msg').textContent='Added sample home-value grades (made-up addresses and values). See Thursday.';if(cur)build(...cur)}
   catch(e){$('msg').textContent='Could not load the sample grades.'}
