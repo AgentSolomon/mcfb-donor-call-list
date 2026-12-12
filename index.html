@@ -75,6 +75,7 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 <div class="tools">
   <button id="sample">Back to sample data</button>
   <button id="capsample">Add sample home-value grades</button>
+  <button id="zipreal">Add neighborhood giving (real IRS data)</button>
 </div>
 </details>
 
@@ -257,6 +258,10 @@ $('sample').addEventListener('click',()=>{capMap=null;zipMap=null;loadSample()})
 $('capsample').addEventListener('click',async()=>{
   try{setCap(csv(await (await fetch('data/capacity_bands.csv')).text()));$('msg').textContent='Added sample home-value grades (made-up addresses and values). See Thursday.';if(cur)build(...cur)}
   catch(e){$('msg').textContent='Could not load the sample grades.'}
+});
+$('zipreal').addEventListener('click',async()=>{
+  try{setZip(csv(await (await fetch('data/zip_giving.csv')).text()));$('msg').textContent='Added real IRS giving-by-ZIP numbers (2023 tax year, no names). See Thursday.';if(cur)build(...cur)}
+  catch(e){$('msg').textContent='Could not load the ZIP data.'}
 });
 $('reset').addEventListener('click',()=>{done={};saveDone();render();$('msg').textContent='Checkmarks cleared.'});
 $('files').addEventListener('change',async e=>{

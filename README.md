@@ -31,6 +31,8 @@ Each row says whether to **call, email or send a card**, based on what contact i
 - The ranking and the list, on the sample export. The numbers match the brief (369 lapsed, 9 failed cards, 33 do-not-solicit removed).
 - Loading your own CSVs in the browser. Nothing is uploaded anywhere.
 - `rank_donors.py` writes the full ranking of every donor to a CSV.
+- `local_match/zip_giving.py` turns the IRS's free ZIP code file (2023 tax year) into a neighborhood giving grade per Texas ZIP. It ran on the real IRS file: 1,624 Texas ZIPs (`data/zip_giving.csv`). That's only ZIP totals, with no people in it. Example: 77380 averages $41,871 in charity gifts per giving household, and 77301 averages $10,053.
+- The page shows how many separate signs agree that a donor could give more: home value (MCAD), neighborhood giving (IRS), gifts of stock or through a donor-advised fund, and one gift of $1,000+. MCAD also confirms whether the owner lives at the address on file.
 - `local_match/match_property.py` matches donor addresses to an appraisal-district property file **on the food bank's own computer**. It outputs only donor ID + home value grade (A to D), and the page uses those grades to add a "Could give more" pile.
 
 **Faked or stubbed for the demo:**
