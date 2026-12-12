@@ -1,8 +1,11 @@
 import pandas as pd, numpy as np, sys
 D,OUT=sys.argv[1],sys.argv[2]; AS_OF=pd.Timestamp('2026-12-08')
-c=pd.read_csv(f'{D}/p2_constituents.csv').drop(columns=['display_name'])   # names never loaded
-g=pd.read_csv(f'{D}/p2_gifts.csv',parse_dates=['gift_date'])
-log=pd.read_csv(f'{D}/p2_contact_log.csv',parse_dates=['date'])
+import os
+pick=lambda *n: next(f'{D}/{x}' for x in n if os.path.exists(f'{D}/{x}'))   # contest names or this repo's names
+c=pd.read_csv(pick('p2_constituents.csv','donors.csv'))
+c=c.drop(columns=[k for k in c.columns if 'name' in k.lower()])   # names never kept
+g=pd.read_csv(pick('p2_gifts.csv','gifts.csv'),parse_dates=['gift_date'])
+log=pd.read_csv(pick('p2_contact_log.csv','contacts.csv'),parse_dates=['date'])
 g['fy']=g.gift_date.map(lambda d: d.year+1 if d.month>=7 else d.year)
 sum_where=lambda m: g[m].groupby('constituent_id').amount.sum()
 a=g.groupby('constituent_id').agg(lifetime=('amount','sum'),gifts=('amount','size'),largest=('amount','max'),last_gift=('gift_date','max'),fys=('fy','nunique'))

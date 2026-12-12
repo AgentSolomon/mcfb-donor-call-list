@@ -92,7 +92,7 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
   <div><label class="btn">Load this week's files<input type="file" id="files" multiple accept=".csv"></label><span>Monday: pick the 3 new files from Raiser's Edge to make a fresh list.</span></div>
   <div><button id="export">Save call notes for Raiser's Edge</button><span>Makes a small spreadsheet of what happened on each call, to enter into Raiser's Edge.</span></div>
   <div><button id="report">Write this week's update</button><span>Claude writes a short note to the Director about this week's calls.</span></div>
-  <div><button id="reset">Clear checkmarks</button><span>Starts the week over: unchecks every donor.</span></div>
+  <div><button id="reset">Clear checkmarks</button><span>Starts the week over: unchecks every donor. Call notes and "do not contact" requests are kept.</span></div>
 </div>
 <p id="msg" role="status"></p>
 <div id="reportbox" hidden><h2>This week's update (draft)</h2><p class="note">Written by Claude from totals and donor IDs only. Read it and edit before sending.</p><div class="tp" id="reporttext" style="display:block;margin:8px 0 12px"></div><button id="copyreport">Copy the update</button></div>
@@ -113,7 +113,7 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 <li>Anyone marked do-not-solicit is removed first.</li>
 <li>Add up each donor's gifts. <b>Top givers</b>: one gift of $5,000+, or $2,000+ in total since 2024.</li>
 <li>Check each top giver against last year:
-  <ul><li><b>Gives every December</b>: gave last holiday season, nothing yet this year. Perfect timing to call.</li>
+  <ul><li><b>Gave last holiday season</b>: gave between Oct 15 and Dec 31 last year, nothing yet this year. Good timing to call.</li>
   <li><b>Missed this year</b>: gave last year, nothing yet this year.</li>
   <li><b>Giving less</b>: has given less than half of what they had by this date last year.</li></ul>
   The food bank's year runs July to June, so "this year" means since July 1.</li>
@@ -129,6 +129,7 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 <li><b>Handled by the Development Director</b>: those rows say "Pass to Development Director" so the coordinator flags them instead of calling out of the blue.</li>
 <li><b>What happened?</b> Pick a result after each call. "Save call notes" makes a spreadsheet (date, donor ID, result) that staff enter into Raiser's Edge. "Write this week's update" has Claude draft a short note to the Director from the totals and donor IDs only.</li>
 <li>Checkmarks are saved in this browser only. Nothing is sent and nothing changes in Raiser's Edge.</li>
+<li><b>Never contacted again</b>: anyone marked do-not-solicit (any value except a clear "no"), anyone whose contact notes say they asked not to be contacted, and anyone you mark "Asked not to be contacted" here. Clearing checkmarks never undoes this.</li>
 <li><b>Best way to reach them</b>: the row reads past contact notes. If they asked for email or mail only, never pick up the phone, or only talk at tours and events, the row says so. Staff can record "Prefers email, not calls" or "Asked for mail only" under What happened?, and it goes into the call notes for Raiser's Edge so it's remembered next time.</li>
 <li><b>Calls that don't get made</b>: "Done for today" moves anyone not reached to the top of the next work day (Thursday's go to next Tuesday). "No answer" or "Left voicemail" brings them back 2 work days later. After 3 tries with no answer, the row says to send a card or email instead.</li>
 <li><b>Next step we'd build</b>: connect to Raiser's Edge through its official API (Blackbaud SKY API) so the lists load by themselves each week, read-only. Call notes would still be checked by a person before they go into Raiser's Edge.</li>
@@ -142,7 +143,7 @@ const MAJOR_GIFT=5000, TOP_TOTAL=2000;
 const PLAN={Tuesday:[['ask',8]],Wednesday:[['ask',4],['card',3]],Thursday:[['win',3],['thx',2],['new',2],['cap',2]]};
 const HEAD={ask:'Big givers who haven\'t given yet this year',card:'Monthly givers whose card didn\'t work',win:'Big givers we haven\'t heard from in over a year',thx:'Big givers to simply thank (no ask)',new:'New donors to welcome',cap:'People who could probably give more',retry:'Try again today (no answer last time)',left:'Left over from earlier this week',last:'Left over from last week'};
 const NOTE={Tuesday:'Most important calls. Start at the top.',Wednesday:'More calls, then quick card fixes.',Thursday:'Easy, friendly calls.'};
-const label={due:'Gives every December',lapsed:'Missed this year',behind:'Giving less',card:'Card didn\'t work',quiet:'Quiet over a year',ok:'Say thanks',cap:'Could give more',new:'New donor'};
+const label={due:'Gave last holiday season',lapsed:'Missed this year',behind:'Giving less',card:'Card didn\'t work',quiet:'Quiet over a year',ok:'Say thanks',cap:'Could give more',new:'New donor'};
 const cls={quiet:'soft',cap:'soft',new:'thx',ok:'thx'};
 const $=s=>document.getElementById(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -159,7 +160,7 @@ function csv(t){
   return rows.map(r=>Object.fromEntries(h.map((k,i)=>[k,(r[i]||'').trim()])));
 }
 const fyStart=d=>{const y=+d.slice(0,4),m=+d.slice(5,7);return (m>=7?y:y-1)};
-let done={},log={},move={},tries={};try{done=JSON.parse(localStorage.getItem('mcfb-done')||'{}');log=JSON.parse(localStorage.getItem('mcfb-log')||'{}');move=JSON.parse(localStorage.getItem('mcfb-move')||'{}');tries=JSON.parse(localStorage.getItem('mcfb-tries')||'{}')}catch(e){}
+let done={},log={},move={},tries={},hist=[],optout={},prefs={};try{hist=JSON.parse(localStorage.getItem('mcfb-hist')||'[]');optout=JSON.parse(localStorage.getItem('mcfb-optout')||'{}');prefs=JSON.parse(localStorage.getItem('mcfb-pref')||'{}');done=JSON.parse(localStorage.getItem('mcfb-done')||'{}');log=JSON.parse(localStorage.getItem('mcfb-log')||'{}');move=JSON.parse(localStorage.getItem('mcfb-move')||'{}');tries=JSON.parse(localStorage.getItem('mcfb-tries')||'{}')}catch(e){}
 // Roll-over: unfinished calls move to the next work day; no answer comes back 2 work days later; after 3 tries, send a card or email.
 const DAYS=['Tuesday','Wednesday','Thursday'];
 const NEXT1={Tuesday:'Wednesday',Wednesday:'Thursday',Thursday:'next'},NEXT2={Tuesday:'Thursday',Wednesday:'next',Thursday:'next'};
@@ -169,7 +170,9 @@ let BASE={};
 const OUT=['Talked: will give','Talked: not right now','Left voicemail','No answer','Sent an email','Mailed a letter','Sent a card','Sent a text','Met in person','Wants a tour','Passed to Director','Card updated','Prefers email, not calls','Asked for mail only','Asked not to be contacted','Other (type it)'];
 const KIND={'Sent an email':'Email','Mailed a letter':'Letter','Sent a card':'Card','Sent a text':'Text message','Met in person':'In-person visit','Passed to Director':'Internal handoff','Sent email or card':'Email or card','Other (type it)':'Other'};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const saveDone=()=>{try{localStorage.setItem('mcfb-done',JSON.stringify(done));localStorage.setItem('mcfb-log',JSON.stringify(log));localStorage.setItem('mcfb-move',JSON.stringify(move));localStorage.setItem('mcfb-tries',JSON.stringify(tries))}catch(e){}};
+const saveDone=()=>{try{localStorage.setItem('mcfb-done',JSON.stringify(done));localStorage.setItem('mcfb-log',JSON.stringify(log));localStorage.setItem('mcfb-move',JSON.stringify(move));localStorage.setItem('mcfb-tries',JSON.stringify(tries));localStorage.setItem('mcfb-hist',JSON.stringify(hist));localStorage.setItem('mcfb-optout',JSON.stringify(optout));localStorage.setItem('mcfb-pref',JSON.stringify(prefs))}catch(e){}};
+// Every pick is kept as its own dated entry, so nothing is overwritten. Opt-outs and preferences are never cleared by the page.
+function record(id,o){hist.push({d:today(),id,o,n:''});if(/not to be contacted/i.test(o))optout[id]=today();if(/prefers email/i.test(o))prefs[id]='email';if(/mail only/i.test(o))prefs[id]='mail'}
 function items(){const m={};for(const d of Object.keys(week))for(const [,it] of week[d])for(const x of it)m[x.id]=m[x.id]||x;for(const id in move)if(!m[id]&&BASE[id])m[id]=BASE[id];return m}
 function home(id,orig){return move[id]?move[id].to:orig}
 function view(d){
@@ -187,22 +190,22 @@ function build(donors,gifts,contacts){
   cur=[donors,gifts,contacts];
   gifts=gifts.filter(g=>g.constituent_id&&g.gift_date);
   asOf=gifts.reduce((m,g)=>g.gift_date>m?g.gift_date:m,'');
-  const cy=fyStart(asOf),thisFY=cy+'-07-01',lastFY=(cy-1)+'-07-01',samePt=(cy-1)+asOf.slice(4);
+  const cy=fyStart(asOf),thisFY=cy+'-07-01',lastFY=(cy-1)+'-07-01',samePt=(+asOf.slice(0,4)-1)+asOf.slice(4);
   const holA=(cy-1)+'-10-15',holB=(cy-1)+'-12-31';
   const P={};
   for(const g of gifts){
-    const p=P[g.constituent_id]||(P[g.constituent_id]={total:0,largest:0,cur:0,prev:0,prevSame:0,hol:0,last:'',first:'9999',vehicle:'',gl:[],fy:{}});
+    const p=P[g.constituent_id]||(P[g.constituent_id]={total:0,largest:0,cur:0,prev:0,prevSame:0,hol:0,last:'',first:'9999',firstAmt:0,vehicle:'',gl:[],fy:{}});
     p.gl.push([g.gift_date,parseFloat(g.amount)||0,g.payment_method||'']);{const f=fyStart(g.gift_date)+1;p.fy[f]=(p.fy[f]||0)+(parseFloat(g.amount)||0)}
     if(/stock|daf/i.test(g.payment_method||'')&&!p.vehicle)p.vehicle=/stock/i.test(g.payment_method)?'stock':'donor-advised fund';
     const a=parseFloat(g.amount)||0,d=g.gift_date;
-    p.total+=a;p.largest=Math.max(p.largest,a);if(d>p.last)p.last=d;if(d<p.first)p.first=d;
+    p.total+=a;p.largest=Math.max(p.largest,a);if(d>p.last)p.last=d;if(d<p.first){p.first=d;p.firstAmt=a}else if(d==p.first)p.firstAmt+=a;
     if(d>=thisFY)p.cur+=a;else if(d>=lastFY){p.prev+=a;if(d<=samePt)p.prevSame+=a}
     if(d>=holA&&d<=holB)p.hol+=a;
   }
   const touch={};
   const talk={},convo={};
   for(const c of contacts)if(c.constituent_id)(convo[c.constituent_id]=convo[c.constituent_id]||[]).push(c);
-  for(const c of contacts)if(c.contact_type&&!/thank-you card/i.test(c.contact_type)){touch[c.constituent_id]=true;
+  for(const c of contacts)if(c.contact_type&&!/thank-you card/i.test(c.contact_type)&&!/no answer|voicemail/i.test(c.outcome||'')){touch[c.constituent_id]=true;
     if(!talk[c.constituent_id]||c.date>talk[c.constituent_id].date)talk[c.constituent_id]={date:c.date,what:c.contact_type,outcome:c.outcome||''}}
   const recent=new Date(asOf+'T12:00:00');recent.setDate(recent.getDate()-14);
   const recentStr=recent.getFullYear()+'-'+String(recent.getMonth()+1).padStart(2,'0')+'-'+String(recent.getDate()).padStart(2,'0');
@@ -211,7 +214,9 @@ function build(donors,gifts,contacts){
   for(const d of donors){
     const id=d.constituent_id,p=P[id];if(!p)continue;
     all+=p.total;
-    if(/^y/i.test(d.do_not_solicit||''))continue;
+    const dns=String(d.do_not_solicit||'').trim();
+    if(dns&&!/^(n|no|false|0)$/i.test(dns))continue;   // fail closed: anything but a clear "no" is left out
+    if(optout[id]||(convo[id]||[]).some(c=>/not to be contacted|do not contact|do not solicit|remove from (list|mailing)/i.test(c.outcome||'')))continue;
     const recentTalk=!!(talk[id]&&talk[id].date>=recentStr);if(recentTalk)skipped.push(id);
     const base={convo:(convo[id]||[]).slice().sort((a,b)=>a.date<b.date?1:-1),since:d.first_gift_date||'',sinceHow:d.first_gift_channel||'',vol:+d.volunteer_hours_last_12_mo||0,events:+d.events_attended||0,recentTalk,talk:talk[id]||null,id,zip:(d.zip||'').slice(0,5),type:d.constituent_type||'',...p,met:!!touch[id],owner:d.assigned_to||'',phone:!/^n/i.test(d.has_phone||'y'),email:/^y/i.test(d.has_email||''),monthly:parseFloat(d.monthly_amount)||0};
     if(/card failed/i.test(d.monthly_status||'')){card.push({...base,st:'card'});BASE[id]=BASE[id]||{...base,st:'card'}}
@@ -236,12 +241,13 @@ function build(donors,gifts,contacts){
     new:fresh(nw.sort((a,b)=>b.total-a.total)),
     cap:fresh(capL.sort((a,b)=>b.sg.n-a.sg.n||b.total-a.total))
   };
-  week={};const used={};
+  week={};const used={},seen=new Set();
   for(const [dname,parts] of Object.entries(PLAN)){
     week[dname]=[];
     for(const [k,n] of parts){
       if(k=='cap'&&!capMap&&!zipMap)continue;
-      const s=used[k]||0;const items=pools[k].slice(s,s+n);used[k]=s+n;
+      const pool=pools[k],items=[];let i=used[k]||0;
+      while(items.length<n&&i<pool.length){const x=pool[i++];if(!seen.has(x.id)){seen.add(x.id);items.push(x)}}used[k]=i;
       if(items.length)week[dname].push([k,items]);
     }
   }
@@ -292,6 +298,7 @@ function more(x){
 }
 // Best way to reach someone, from past contact notes (and this week's picks).
 function pref(x){
+  if(prefs[x.id])return prefs[x.id];
   const notes=[...(x.convo||[]).map(c=>c.outcome||''),log[x.id]?log[x.id].o:''];
   if(notes.some(o=>/mail only/i.test(o)))return 'mail';
   if(notes.some(o=>/prefers email|not calls|no calls|don'?t call/i.test(o)))return 'email';
@@ -302,13 +309,13 @@ function pref(x){
   return ''}
 function why(x){
   const sg=signs(x);
-  const extra=[x.type,sg.addr?'address confirmed (owner lives there)':'',x.talk?`last talk ${x.talk.date}: ${x.talk.outcome||x.talk.what}`:'never had a call or visit',x.owner?'handled by '+x.owner:'not assigned to anyone'].filter(Boolean).join(' · ');
+  const extra=[x.type,sg.addr?'address matches a homestead (MCAD)':'',x.talk?`last talk ${x.talk.date}: ${x.talk.outcome||x.talk.what}`:'never had a call or visit',x.owner?'handled by '+x.owner:'not assigned to anyone'].filter(Boolean).join(' · ');
   let s;
   if(x.st=='due')s=`Gave ${usd(x.hol)} last holiday season. Nothing yet this year.`;
   else if(x.st=='lapsed')s=`Gave ${usd(x.prev)} last year. Nothing yet this year.`;
   else if(x.st=='behind')s=`Gave ${usd(x.prev)} last year. Only ${usd(x.cur)} so far this year.`;
   else if(x.st=='card')s=`Gives ${usd(x.monthly)} a month, but the card didn't go through.`;
-  else if(x.st=='new')s=`First gift ever: ${usd(x.total)} on ${x.first}.`;
+  else if(x.st=='new')s=`First gift ever: ${usd(x.firstAmt)} on ${x.first}.${x.total>x.firstAmt?` ${usd(x.total)} so far.`:''}`;
   else if(x.st=='cap')s=`${sg.n} of ${sg.max} signs say they could give more: ${sg.L.join(', ')}. Has given ${usd(x.total)} since 2024.`;
   else if(x.st=='quiet')s=`Gave ${usd(x.total)} since 2024. Last gift ${x.last}.`;
   else s=`Gave ${usd(x.total)} since 2024 (${usd(x.cur)} this year). On track.`;
@@ -335,8 +342,8 @@ function render(){
       return `<div class="row${done[x.id]?' done':''}${k=='retry'?' retry':''}"><input type="checkbox" data-id="${esc(x.id)}" aria-label="Done with ${esc(x.id)}" ${done[x.id]?'checked':''}><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="side"><span class="tag ${plain?'plain':(cls[x.st]||'')}">${label[x.st]}</span><span class="how">${esc(w.how)}</span><select class="out" data-id="${esc(x.id)}" aria-label="What happened with ${esc(x.id)}"><option value="">What happened?</option>${OUT.map(o=>`<option${log[x.id]&&log[x.id].o==o&&!(k=='retry'&&RETRY.includes(o))?' selected':''}>${esc(o)}</option>`).join('')}</select>${sample?`<button class="ai" data-k="${esc(x.id)}" aria-expanded="${!!shown[x.id]}">${shown[x.id]?'Hide ideas':'Ideas for what to say'}</button>`:''}</span>${log[x.id]&&log[x.id].o=='Other (type it)'?`<textarea class="note-in" data-id="${esc(x.id)}" maxlength="300" rows="2" placeholder="Type what happened (no names or phone numbers)" aria-label="Note for ${esc(x.id)}">${esc(log[x.id].n||'')}</textarea>`:''}${more(x)}<div class="tp" id="tp-${esc(x.id)}">${shown[x.id]?esc(tps[x.id]||''):''}</div></div>`}).join('')+`</div>`).join('')+triedHtml(day)+eodHtml(day);
   const eb=$('eod');if(eb)eb.onclick=()=>endDay(day);
   for(const c of $('day').querySelectorAll('input[type=checkbox]'))c.onchange=()=>{if(c.checked)done[c.dataset.id]=1;else{delete done[c.dataset.id];delete log[c.dataset.id]}saveDone();render()};
-  for(const c of $('day').querySelectorAll('textarea.note-in'))c.oninput=()=>{const l=log[c.dataset.id];if(l){l.n=c.value;saveDone()}};
-  for(const c of $('day').querySelectorAll('select.out'))c.onchange=()=>{const id=c.dataset.id;if(RETRY.includes(c.value)){log[id]={o:c.value,d:today(),n:''};tries[id]=(tries[id]||0)+1;move[id]={from:day,to:NEXT2[day],why:'retry'};delete done[id]}else if(c.value){log[id]={o:c.value,d:today(),n:(log[id]&&log[id].n)||''};done[id]=1}else delete log[id];saveDone();render();if(c.value=='Other (type it)'){const n=$('day').querySelector(`textarea.note-in[data-id="${id}"]`);if(n)n.focus()}};
+  for(const c of $('day').querySelectorAll('textarea.note-in'))c.oninput=()=>{const l=log[c.dataset.id];if(l){l.n=c.value;const h=[...hist].reverse().find(e=>e.id==c.dataset.id);if(h)h.n=c.value;saveDone()}};
+  for(const c of $('day').querySelectorAll('select.out'))c.onchange=()=>{const id=c.dataset.id;if(c.value)record(id,c.value);if(RETRY.includes(c.value)){log[id]={o:c.value,d:today(),n:''};tries[id]=(tries[id]||0)+1;move[id]={from:day,to:NEXT2[day],why:'retry'};delete done[id]}else if(c.value){log[id]={o:c.value,d:today(),n:(log[id]&&log[id].n)||''};done[id]=1}else delete log[id];saveDone();render();if(c.value=='Other (type it)'){const n=$('day').querySelector(`textarea.note-in[data-id="${id}"]`);if(n)n.focus()}};
   for(const b of $('day').querySelectorAll('button.ai'))b.onclick=()=>talk(b);
   for(const d of $('day').querySelectorAll('details.more'))d.ontoggle=()=>{if(d.open)openMore[d.dataset.id]=1;else delete openMore[d.dataset.id]};
 }
@@ -372,15 +379,16 @@ async function loadSample(){
   try{
     const [d,g,c]=await Promise.all(['data/donors.csv','data/gifts.csv','data/contacts.csv'].map(u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r.text()})));
     // The sample also turns on both cross-checks so the demo shows everything.
-    try{const [cb,zg]=await Promise.all(['data/capacity_bands.csv','data/zip_giving.csv'].map(u=>fetch(u).then(r=>r.ok?r.text():'')));if(cb)setCap(csv(cb));if(zg)setZip(csv(zg))}catch(e){}
+    try{const [cb,zg]=await Promise.all(['data/capacity_bands.csv','data/zip_giving.csv'].map(u=>fetch(u).then(r=>r.ok?r.text():'')));if(cb){setCap(csv(cb));capSample=true}if(zg)setZip(csv(zg))}catch(e){}
     build(csv(d),csv(g),csv(c));
   }catch(e){$('lede').textContent='Could not load the sample data. Try "Load your own files".'}
 }
-const setCap=rows=>{capMap=Object.fromEntries(rows.map(r=>[r.constituent_id,{band:r.capacity_band,hs:r.homestead||''}]))};
+let capSample=false;
+const setCap=rows=>{capSample=false;capMap=Object.fromEntries(rows.map(r=>[r.constituent_id,{band:r.capacity_band,hs:r.homestead||''}]))};
 const setZip=rows=>{zipMap=Object.fromEntries(rows.map(r=>[String(r.zip).padStart(5,'0'),{grade:r.giving_grade,gift:+r.avg_gift}]))};
 $('sample').addEventListener('click',()=>{loadSample()});
 $('capsample').addEventListener('click',async()=>{
-  try{setCap(csv(await (await fetch('data/capacity_bands.csv')).text()));$('msg').textContent='Added sample home-value grades (made-up addresses and values). See Thursday.';if(cur)build(...cur)}
+  try{setCap(csv(await (await fetch('data/capacity_bands.csv')).text()));capSample=true;$('msg').textContent='Added sample home-value grades (made-up addresses and values). See Thursday.';if(cur)build(...cur)}
   catch(e){$('msg').textContent='Could not load the sample grades.'}
 });
 $('zipreal').addEventListener('click',async()=>{
@@ -389,18 +397,19 @@ $('zipreal').addEventListener('click',async()=>{
 });
 const allRows=()=>Object.entries(week).flatMap(([d,parts])=>parts.flatMap(([k,it])=>it.map(x=>({...x,day:d}))));
 $('export').addEventListener('click',async()=>{
-  const rows=allRows().filter(x=>log[x.id]);
+  const rows=hist;
   if(!rows.length){$('msg').textContent='Nothing logged yet. Pick "What happened?" on a donor first.';return}
-  const text='date,constituent_id,contact_type,outcome,note\n'+rows.map(x=>[log[x.id].d,x.id,KIND[log[x.id].o]||'Phone call',log[x.id].o=='Other (type it)'?'Other':log[x.id].o,log[x.id].n||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n')+'\n';
+  const text='date,constituent_id,contact_type,outcome,note\n'+rows.map(e=>[e.d,e.id,KIND[e.o]||'Phone call',e.o=='Other (type it)'?'Other':e.o,e.n||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n')+'\n';
   let saved=false;
   try{const dl=await window.claude?.use?.('downloads');if(dl){await dl.save({filename:`call-notes-${today()}.csv`,data:new Blob([text],{type:'text/csv'})});saved=true;$('msg').textContent=`Saved ${rows.length} call notes. A staff member types or imports them into Raiser's Edge.`}}catch(e){}
+  if(!saved&&!window.claude){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=`call-notes-${today()}.csv`;document.body.appendChild(a);a.click();a.remove();saved=true;$('msg').textContent=`Downloaded call-notes-${today()}.csv with ${rows.length} entries. A staff member checks it and imports it into Raiser's Edge.`}catch(e){}}
   if(!saved){try{await navigator.clipboard.writeText(text);$('msg').textContent=`Copied ${rows.length} call notes (as spreadsheet rows). Paste into a spreadsheet, then into Raiser's Edge.`}catch(e){$('msg').textContent='Could not save or copy here.'}}
 });
 let reportText='';
 $('report').addEventListener('click',async()=>{
   const rows=allRows(),box=$('reportbox'),out=$('reporttext');box.hidden=false;
   const counts={};for(const x of rows)if(log[x.id])counts[log[x.id].o]=(counts[log[x.id].o]||0)+1;
-  const facts=[`Week of gifts counted through ${asOf}.`,`Donors on this week's list: ${rows.length}. Reached out to: ${rows.filter(x=>done[x.id]).length}.`,
+  const facts=[`Week of gifts counted through ${asOf}.`,`Donors on this week's list: ${rows.length}. Reached out to: ${rows.filter(x=>done[x.id]||log[x.id]).length}. Calls with no answer this week: ${Object.values(tries).reduce((a,b)=>a+b,0)}.`,
     `Outcomes: ${Object.entries(counts).map(([k,v])=>k+' '+v).join('; ')||'none logged yet'}.`,
     `Said they will give: ${rows.filter(x=>log[x.id]&&/will give/.test(log[x.id].o)).map(x=>x.id).join(', ')||'none yet'}.`,
     `Wants a tour: ${rows.filter(x=>log[x.id]&&/tour/.test(log[x.id].o)).map(x=>x.id).join(', ')||'none'}.`,
@@ -416,17 +425,22 @@ $('report').addEventListener('click',async()=>{
   }catch(e){reportText=facts;out.textContent=facts}
 });
 $('copyreport').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(reportText||$('reporttext').textContent);$('msg').textContent='Update copied. Paste it into an email to the Director.'}catch(e){$('msg').textContent='Copy was blocked. Select the text and copy it by hand.'}});
-$('reset').addEventListener('click',()=>{done={};log={};tries={};for(const id of Object.keys(move))if(move[id].why!='last')delete move[id];saveDone();render();$('msg').textContent='Checkmarks cleared.'});
+$('reset').addEventListener('click',()=>{done={};log={};tries={};for(const id of Object.keys(move))if(move[id].why!='last')delete move[id];saveDone();if(cur)build(...cur);else render();$('msg').textContent='Checkmarks cleared. Saved call notes, "do not contact" requests and preferences are kept.'});
 $('files').addEventListener('change',async e=>{
   const sets={};
-  for(const f of [...e.target.files]){const rows=csv(await f.text());const h=Object.keys(rows[0]||{});
+  const dropped=new Set();let sawCap=false;
+  const PRIVATE=k=>/name|address|street|^email$|^phone$|email_address|phone_number|^city$/i.test(k);
+  for(const f of [...e.target.files]){const rows=csv(await f.text());
+    for(const r of rows)for(const k of Object.keys(r))if(PRIVATE(k)){delete r[k];dropped.add(k)}   // names and addresses are never kept
+    const h=Object.keys(rows[0]||{});if(h.includes('capacity_band'))sawCap=true;
     if(h.includes('capacity_band'))setCap(rows);
     else if(h.includes('giving_grade'))setZip(rows);
     else if(h.includes('gift_date'))sets.g=rows;else if(h.includes('contact_type'))sets.c=rows;else if(h.includes('constituent_id'))sets.d=rows;}
   e.target.value='';
   if(!sets.d&&!sets.g&&(capMap||zipMap)&&cur){$('msg').textContent='Added your cross-check file.';build(...cur);return}
-  if(!sets.d||!sets.g){$('msg').textContent='Need at least the donors file and the gifts file (pick them together).';return}
-  $('msg').textContent='Using your files. They stay in this browser.';
+  if(!sets.d||!sets.g||!sets.c){$('msg').textContent='Need all 3 files from Raiser\'s Edge: donors, gifts and contact notes (pick them together). Without contact notes the list can\'t skip people who were just called.';return}
+  if(capSample&&!sawCap){capMap=null;capSample=false}   // never mix made-up sample grades with real files
+  $('msg').textContent='Using your files. They stay in this browser.'+(dropped.size?` Removed private columns: ${[...dropped].join(', ')}.`:'');
   const carry=Object.keys(move).filter(id=>move[id].to=='next');
   build(sets.d,sets.g,sets.c||[]);
   if(carry.length){for(const id of Object.keys(move))if(move[id].to!='next'||!BASE[id])delete move[id];for(const id of carry)if(BASE[id])move[id]={from:'last week',to:'Tuesday',why:'last'};saveDone();render()}
