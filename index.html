@@ -55,35 +55,44 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 <body>
 <main>
 <h1>Who to call this week</h1>
-<p id="lede">Loading the sample donor export…</p>
-<div class="figs" id="figs"></div>
-
-<div class="tools">
-  <button class="main" id="copy">Copy this week's list</button>
-  <label class="btn">Load your own files<input type="file" id="files" multiple accept=".csv"></label>
-  <button id="sample">Back to sample data</button>
-  <button id="capsample">Add sample home-value grades</button>
-  <button id="reset">Clear checkmarks</button>
-</div>
-<p id="msg" role="status"></p>
+<p><b>How to use:</b> 1. Pick today's tab. 2. Reach out to each donor, top to bottom. 3. Check the box when you're done.</p>
+<p id="lede">Loading…</p>
 
 <div class="days" role="tablist" id="tabs"></div>
 <section id="day"></section>
 
+<h2 style="margin-top:34px">Why these donors matter</h2>
+<div class="figs" id="figs"></div>
+
+<div class="tools">
+  <button class="main" id="copy">Copy this week's list</button>
+  <label class="btn">Load this week's files<input type="file" id="files" multiple accept=".csv"></label>
+  <button id="reset">Clear checkmarks</button>
+</div>
+<p id="msg" role="status"></p>
 <details>
-<summary>How the list is made (the rules)</summary>
+<summary>Demo buttons</summary>
+<div class="tools">
+  <button id="sample">Back to sample data</button>
+  <button id="capsample">Add sample home-value grades</button>
+</div>
+</details>
+
+<details>
+<summary>How the list is picked</summary>
 <ol>
 <li>Names are never loaded. Every donor is an ID like C106492. Staff look the name up in Raiser's Edge.</li>
 <li>Anyone marked do-not-solicit is removed first.</li>
 <li>Add up each donor's gifts. <b>Top givers</b>: one gift of $5,000+, or $2,000+ in total since 2024.</li>
 <li>Check each top giver against last year:
-  <ul><li><b>Due now</b>: gave last holiday season, nothing yet this year.</li>
-  <li><b>Lapsed</b>: gave last fiscal year, nothing yet this one.</li>
-  <li><b>Behind</b>: has given less than half of what they had by this date last year.</li></ul></li>
-<li><b>Fix the card</b>: monthly donors whose card didn't go through, biggest monthly gift first.</li>
-<li><b>Welcome</b>: first gift ever came in this fiscal year, biggest first gift first.</li>
-<li><b>Win back</b>: top givers with nothing for over a year. <b>Thank you</b>: top givers on track who have never had a call or visit.</li>
-<li><b>Three days</b>: the coordinator works Tuesday to Thursday. Tuesday gets the biggest asks. Wednesday gets the next asks and card fixes. Thursday gets the lighter calls: win-backs, thank-yous and welcomes.</li>
+  <ul><li><b>Gives every December</b>: gave last holiday season, nothing yet this year. Perfect timing to call.</li>
+  <li><b>Missed this year</b>: gave last year, nothing yet this year.</li>
+  <li><b>Giving less</b>: has given less than half of what they had by this date last year.</li></ul>
+  The food bank's year runs July to June, so "this year" means since July 1.</li>
+<li><b>Card didn't work</b>: monthly donors whose card didn't go through, biggest monthly gift first.</li>
+<li><b>New donor</b>: first gift ever came in this year, biggest first gift first.</li>
+<li><b>Quiet over a year</b>: top givers with nothing for over a year. <b>Say thanks</b>: top givers on track who have never had a call or visit.</li>
+<li><b>Three days</b>: the coordinator works Tuesday to Thursday. Tuesday gets the most important calls. Wednesday gets the next ones and card fixes. Thursday gets the easy, friendly calls.</li>
 <li><b>Call, email or card</b>: if there's no phone number on file, the row says to email or send a card instead.</li>
 <li><b>Home value grade (optional)</b>: the food bank runs a small program on its own computer that matches donor addresses to the appraisal district's property file. It gives this page only donor ID + a grade: A ($1M+ home), B ($500K+), C ($250K+), D. No names, addresses or dollar values.</li>
 <li><b>Cross-checks (optional)</b>: each donor can get up to 4 separate signs they could give more. (1) Home grade A or B from MCAD. (2) Their ZIP code gives a lot to charity, from the IRS's ZIP file, which has no names, only neighborhood totals. (3) They gave stock or through a donor-advised fund. (4) They once gave $1,000 or more. MCAD also tells us if the owner lives at the address, which confirms the address on file is still good. A donor goes in "Could give more" when 2 or more signs agree but they've given under $1,000.</li>
@@ -97,9 +106,9 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 {
 const MAJOR_GIFT=5000, TOP_TOTAL=2000;
 const PLAN={Tuesday:[['ask',8]],Wednesday:[['ask',4],['card',3]],Thursday:[['win',3],['thx',2],['new',3],['cap',3]]};
-const HEAD={ask:'Ask: they usually give, but haven\'t yet this year',card:'Fix the card: monthly gift stopped',win:'Win back: big givers who\'ve gone quiet',thx:'Just say thank you',new:'Welcome: first gift this year',cap:'Could give more (several signs agree, small gifts so far)'};
-const NOTE={Tuesday:'The biggest asks. Start here.',Wednesday:'More asks, then quick card fixes.',Thursday:'Lighter calls: win-backs, thank-yous and welcomes.'};
-const label={due:'Due now',lapsed:'Lapsed',behind:'Behind',card:'Card failed',quiet:'Win back',ok:'Thank you',cap:'Could give more',new:'Welcome'};
+const HEAD={ask:'Big givers who haven\'t given yet this year',card:'Monthly givers whose card didn\'t work',win:'Big givers we haven\'t heard from in over a year',thx:'Big givers to simply thank (no ask)',new:'New donors to welcome',cap:'People who could probably give more'};
+const NOTE={Tuesday:'Most important calls. Start at the top.',Wednesday:'More calls, then quick card fixes.',Thursday:'Easy, friendly calls.'};
+const label={due:'Gives every December',lapsed:'Missed this year',behind:'Giving less',card:'Card didn\'t work',quiet:'Quiet over a year',ok:'Say thanks',cap:'Could give more',new:'New donor'};
 const cls={quiet:'soft',cap:'soft',new:'thx',ok:'thx'};
 const $=s=>document.getElementById(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -213,7 +222,7 @@ function render(){
   const count=d=>week[d].reduce((n,[,it])=>n+it.length,0);
   const doneIn=d=>week[d].reduce((n,[,it])=>n+it.filter(x=>done[x.id]).length,0);
   const total=days.reduce((n,d)=>n+count(d),0),fin=days.reduce((n,d)=>n+doneIn(d),0);
-  $('lede').textContent=`${total} donors to reach this week, split over Tuesday to Thursday. Gifts counted through ${asOf}. ${fin} done so far.`;
+  $('lede').textContent=`${total} donors this week. ${fin} done so far. (Gifts counted through ${asOf}.)`;
   $('tabs').innerHTML=days.map(d=>`<button role="tab" id="t-${d}" aria-selected="${d==day}">${d} · ${doneIn(d)}/${count(d)}</button>`).join('');
   for(const d of days)$('t-'+d).onclick=()=>{day=d;render()};
   let n=0;
