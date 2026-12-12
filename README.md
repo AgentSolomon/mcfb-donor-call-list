@@ -1,6 +1,6 @@
 # Donor call list
 
-**Team:** _(team name)_
+**Team:** Grants Project
 **Problem:** Donors to call
 **Built at:** Houston Claude Code Impact Lab, December 12, 2026
 
@@ -60,4 +60,4 @@ Math in code, words from Claude. Every flag and number on the list is plain math
 - Read MCAD's real export format directly, and test the match rate on real addresses (with the food bank's approval).
 
 ## Team
-- _(name)_, built the donor call list
+- Grant, built the donor call list
