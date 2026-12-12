@@ -37,6 +37,11 @@ p{max-width:70ch;color:var(--dim);margin:0 0 12px}
 .row .tp:empty{display:none}
 .tag{font-size:13px;padding:4px 10px;border-radius:20px;background:var(--rose);color:#1a0f1f;font-weight:600;white-space:nowrap}
 .tag.soft{background:var(--dusk);color:#fff}.tag.thx{background:#fff;color:#1a0f1f}
+.tag.plain{background:transparent;color:var(--dim);border:1px solid var(--line)}
+.row.retry{box-shadow:inset 4px 0 0 #7fa6ff}
+.tried{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:8px 16px;border:1px dashed var(--line);border-radius:12px;color:var(--dim);font-size:14px}.tried b{color:var(--ink);font-family:ui-monospace,monospace}
+.eod{margin:16px 0 4px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.eod span{font-size:13px;color:var(--dim)}
+.nextwk{margin-top:14px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;color:var(--dim);font-size:14px}
 .how{font-size:13px;color:var(--dim)}
 .note-in{grid-column:2/-1;font:16px/1.4 Inter,sans-serif;border-radius:8px;border:1px solid var(--rose);background:var(--bg);color:var(--ink);padding:10px 12px;width:100%;resize:vertical;margin:6px 0 2px}
 .out{font:14px Inter,sans-serif;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 8px;max-width:100%}
@@ -124,6 +129,7 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 <li><b>Handled by the Development Director</b>: those rows say "Pass to Development Director" so the coordinator flags them instead of calling out of the blue.</li>
 <li><b>What happened?</b> Pick a result after each call. "Save call notes" makes a spreadsheet (date, donor ID, result) that staff enter into Raiser's Edge. "Write this week's update" has Claude draft a short note to the Director from the totals and donor IDs only.</li>
 <li>Checkmarks are saved in this browser only. Nothing is sent and nothing changes in Raiser's Edge.</li>
+<li><b>Calls that don't get made</b>: "Done for today" moves anyone not reached to the top of the next work day (Thursday's go to next Tuesday). "No answer" or "Left voicemail" brings them back 2 work days later. After 3 tries with no answer, the row says to send a card or email instead.</li>
 <li><b>Next step we'd build</b>: connect to Raiser's Edge through its official API (Blackbaud SKY API) so the lists load by themselves each week, read-only. Call notes would still be checked by a person before they go into Raiser's Edge.</li>
 </ol>
 <p class="note">Sample data: invented donors from the Houston Claude Code Impact Lab (Dec 2026). To use real data, export three files from Raiser's Edge (donors, gifts, contact log) with the same column names, then use "Load this week's files". The files stay in your browser.</p>
@@ -133,7 +139,7 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 {
 const MAJOR_GIFT=5000, TOP_TOTAL=2000;
 const PLAN={Tuesday:[['ask',8]],Wednesday:[['ask',4],['card',3]],Thursday:[['win',3],['thx',2],['new',2],['cap',2]]};
-const HEAD={ask:'Big givers who haven\'t given yet this year',card:'Monthly givers whose card didn\'t work',win:'Big givers we haven\'t heard from in over a year',thx:'Big givers to simply thank (no ask)',new:'New donors to welcome',cap:'People who could probably give more'};
+const HEAD={ask:'Big givers who haven\'t given yet this year',card:'Monthly givers whose card didn\'t work',win:'Big givers we haven\'t heard from in over a year',thx:'Big givers to simply thank (no ask)',new:'New donors to welcome',cap:'People who could probably give more',retry:'Try again today (no answer last time)',left:'Left over from earlier this week',last:'Left over from last week'};
 const NOTE={Tuesday:'Most important calls. Start at the top.',Wednesday:'More calls, then quick card fixes.',Thursday:'Easy, friendly calls.'};
 const label={due:'Gives every December',lapsed:'Missed this year',behind:'Giving less',card:'Card didn\'t work',quiet:'Quiet over a year',ok:'Say thanks',cap:'Could give more',new:'New donor'};
 const cls={quiet:'soft',cap:'soft',new:'thx',ok:'thx'};
@@ -152,11 +158,27 @@ function csv(t){
   return rows.map(r=>Object.fromEntries(h.map((k,i)=>[k,(r[i]||'').trim()])));
 }
 const fyStart=d=>{const y=+d.slice(0,4),m=+d.slice(5,7);return (m>=7?y:y-1)};
-let done={},log={};try{done=JSON.parse(localStorage.getItem('mcfb-done')||'{}');log=JSON.parse(localStorage.getItem('mcfb-log')||'{}')}catch(e){}
+let done={},log={},move={},tries={};try{done=JSON.parse(localStorage.getItem('mcfb-done')||'{}');log=JSON.parse(localStorage.getItem('mcfb-log')||'{}');move=JSON.parse(localStorage.getItem('mcfb-move')||'{}');tries=JSON.parse(localStorage.getItem('mcfb-tries')||'{}')}catch(e){}
+// Roll-over: unfinished calls move to the next work day; no answer comes back 2 work days later; after 3 tries, send a card or email.
+const DAYS=['Tuesday','Wednesday','Thursday'];
+const NEXT1={Tuesday:'Wednesday',Wednesday:'Thursday',Thursday:'next'},NEXT2={Tuesday:'Thursday',Wednesday:'next',Thursday:'next'};
+const RETRY=['No answer','Left voicemail'],MAX_TRIES=3;
+const dayName=d=>d=='next'?'next Tuesday':d;
+let BASE={};
 const OUT=['Talked: will give','Talked: not right now','Left voicemail','No answer','Sent an email','Mailed a letter','Sent a card','Sent a text','Met in person','Wants a tour','Passed to Director','Card updated','Asked not to be contacted','Other (type it)'];
 const KIND={'Sent an email':'Email','Mailed a letter':'Letter','Sent a card':'Card','Sent a text':'Text message','Met in person':'In-person visit','Passed to Director':'Internal handoff','Sent email or card':'Email or card','Other (type it)':'Other'};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const saveDone=()=>{try{localStorage.setItem('mcfb-done',JSON.stringify(done));localStorage.setItem('mcfb-log',JSON.stringify(log))}catch(e){}};
+const saveDone=()=>{try{localStorage.setItem('mcfb-done',JSON.stringify(done));localStorage.setItem('mcfb-log',JSON.stringify(log));localStorage.setItem('mcfb-move',JSON.stringify(move));localStorage.setItem('mcfb-tries',JSON.stringify(tries))}catch(e){}};
+function items(){const m={};for(const d of Object.keys(week))for(const [,it] of week[d])for(const x of it)m[x.id]=m[x.id]||x;for(const id in move)if(!m[id]&&BASE[id])m[id]=BASE[id];return m}
+function home(id,orig){return move[id]?move[id].to:orig}
+function view(d){
+  const all=items(),out=[];
+  const moved=why=>Object.keys(move).filter(id=>move[id].to==d&&move[id].why==why&&all[id]).map(id=>all[id]);
+  if(d=='Tuesday'&&moved('last').length)out.push(['last',moved('last')]);
+  if(moved('retry').length)out.push(['retry',moved('retry')]);
+  if(moved('left').length)out.push(['left',moved('left')]);
+  for(const [k,it] of week[d]){const keep=it.filter(x=>!move[x.id]);if(keep.length)out.push([k,keep])}
+  return out}
 const tps={},shown={};let stats='',skipped=[],zipMap=null,cur=null,capMap=null,week={},asOf='',day='Tuesday',sample=null;
 window.claude?.use?.('sample')?.then(s=>{sample=s;if(s)render()}).catch(()=>{});
 
@@ -183,7 +205,7 @@ function build(donors,gifts,contacts){
     if(!talk[c.constituent_id]||c.date>talk[c.constituent_id].date)talk[c.constituent_id]={date:c.date,what:c.contact_type,outcome:c.outcome||''}}
   const recent=new Date(asOf+'T12:00:00');recent.setDate(recent.getDate()-14);
   const recentStr=recent.getFullYear()+'-'+String(recent.getMonth()+1).padStart(2,'0')+'-'+String(recent.getDate()).padStart(2,'0');
-  skipped=[];
+  skipped=[];BASE={};
   let all=0,topSum=0;const top=[],card=[],nw=[],capL=[];
   for(const d of donors){
     const id=d.constituent_id,p=P[id];if(!p)continue;
@@ -191,17 +213,17 @@ function build(donors,gifts,contacts){
     if(/^y/i.test(d.do_not_solicit||''))continue;
     const recentTalk=!!(talk[id]&&talk[id].date>=recentStr);if(recentTalk)skipped.push(id);
     const base={convo:(convo[id]||[]).slice().sort((a,b)=>a.date<b.date?1:-1),since:d.first_gift_date||'',sinceHow:d.first_gift_channel||'',vol:+d.volunteer_hours_last_12_mo||0,events:+d.events_attended||0,recentTalk,talk:talk[id]||null,id,zip:(d.zip||'').slice(0,5),type:d.constituent_type||'',...p,met:!!touch[id],owner:d.assigned_to||'',phone:!/^n/i.test(d.has_phone||'y'),email:/^y/i.test(d.has_email||''),monthly:parseFloat(d.monthly_amount)||0};
-    if(/card failed/i.test(d.monthly_status||''))card.push({...base,st:'card'});
-    if(p.first>=thisFY)nw.push({...base,st:'new'});
+    if(/card failed/i.test(d.monthly_status||'')){card.push({...base,st:'card'});BASE[id]=BASE[id]||{...base,st:'card'}}
+    if(p.first>=thisFY){nw.push({...base,st:'new'});BASE[id]=BASE[id]||{...base,st:'new'}}
     const sg=signs(base);
-    if((capMap||zipMap)&&sg.n>=2&&p.total<1000)capL.push({...base,st:'cap',sg});
+    if((capMap||zipMap)&&sg.n>=2&&p.total<1000){capL.push({...base,st:'cap',sg});BASE[id]=BASE[id]||{...base,st:'cap',sg}}
     if(p.largest>=MAJOR_GIFT||p.total>=TOP_TOTAL){
       topSum+=p.total;
       let st='ok';
       if(p.prev>0&&p.cur==0)st=p.hol>0?'due':'lapsed';
       else if(p.prev==0&&p.cur==0)st='quiet';
       else if(p.prevSame>=500&&p.cur<0.5*p.prevSame)st='behind';
-      top.push({...base,st});
+      top.push({...base,st});BASE[id]={...base,st};
     }
   }
   const fresh=a=>a.filter(x=>!x.recentTalk);
@@ -285,22 +307,36 @@ function why(x){
 }
 function render(){
   const days=Object.keys(week);if(!days.length)return;
-  const count=d=>week[d].reduce((n,[,it])=>n+it.length,0);
-  const doneIn=d=>week[d].reduce((n,[,it])=>n+it.filter(x=>done[x.id]).length,0);
+  const count=d=>view(d).reduce((n,[,it])=>n+it.length,0);
+  const doneIn=d=>view(d).reduce((n,[,it])=>n+it.filter(x=>done[x.id]).length,0);
   const total=days.reduce((n,d)=>n+count(d),0),fin=days.reduce((n,d)=>n+doneIn(d),0);
   $('lede').textContent=`${total} donors this week. ${fin} done so far. (Gifts counted through ${asOf}.${skipped.length?` Skipped ${skipped.length} someone already talked to in the last 2 weeks.`:''})`;
   $('tabs').innerHTML=days.map(d=>`<button role="tab" id="t-${d}" aria-selected="${d==day}">${d} · ${doneIn(d)}/${count(d)}</button>`).join('');
   for(const d of days)$('t-'+d).onclick=()=>{day=d;render()};
   let n=0;
   $('day').innerHTML=`<div class="dayhead"><h2>${day}</h2><span class="note">${NOTE[day]}</span></div>`+
-    week[day].map(([k,items])=>`<h3>${esc(HEAD[k])}</h3><div class="list">`+items.map(x=>{n++;const w=why(x);
-      return `<div class="row${done[x.id]?' done':''}"><input type="checkbox" data-id="${esc(x.id)}" aria-label="Done with ${esc(x.id)}" ${done[x.id]?'checked':''}><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="side"><span class="tag ${cls[x.st]||''}">${label[x.st]}</span><span class="how">${esc(w.how)}</span><select class="out" data-id="${esc(x.id)}" aria-label="What happened with ${esc(x.id)}"><option value="">What happened?</option>${OUT.map(o=>`<option${log[x.id]&&log[x.id].o==o?' selected':''}>${esc(o)}</option>`).join('')}</select>${sample?`<button class="ai" data-k="${esc(x.id)}" aria-expanded="${!!shown[x.id]}">${shown[x.id]?'Hide ideas':'Ideas for what to say'}</button>`:''}</span>${log[x.id]&&log[x.id].o=='Other (type it)'?`<textarea class="note-in" data-id="${esc(x.id)}" maxlength="300" rows="2" placeholder="Type what happened (no names or phone numbers)" aria-label="Note for ${esc(x.id)}">${esc(log[x.id].n||'')}</textarea>`:''}${more(x)}<div class="tp" id="tp-${esc(x.id)}">${shown[x.id]?esc(tps[x.id]||''):''}</div></div>`}).join('')+`</div>`).join('');
+    view(day).map(([k,items])=>`<h3>${esc(HEAD[k])}</h3><div class="list">`+items.map(x=>{n++;const w=why(x);
+      if(tries[x.id]>=MAX_TRIES)w.how=`${tries[x.id]} calls, no answer: send a card or email instead`;else if(tries[x.id])w.how+=` (try ${tries[x.id]+1} of ${MAX_TRIES})`;
+      const plain=k=='left'||k=='last';
+      return `<div class="row${done[x.id]?' done':''}${k=='retry'?' retry':''}"><input type="checkbox" data-id="${esc(x.id)}" aria-label="Done with ${esc(x.id)}" ${done[x.id]?'checked':''}><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="side"><span class="tag ${plain?'plain':(cls[x.st]||'')}">${label[x.st]}</span><span class="how">${esc(w.how)}</span><select class="out" data-id="${esc(x.id)}" aria-label="What happened with ${esc(x.id)}"><option value="">What happened?</option>${OUT.map(o=>`<option${log[x.id]&&log[x.id].o==o&&!(k=='retry'&&RETRY.includes(o))?' selected':''}>${esc(o)}</option>`).join('')}</select>${sample?`<button class="ai" data-k="${esc(x.id)}" aria-expanded="${!!shown[x.id]}">${shown[x.id]?'Hide ideas':'Ideas for what to say'}</button>`:''}</span>${log[x.id]&&log[x.id].o=='Other (type it)'?`<textarea class="note-in" data-id="${esc(x.id)}" maxlength="300" rows="2" placeholder="Type what happened (no names or phone numbers)" aria-label="Note for ${esc(x.id)}">${esc(log[x.id].n||'')}</textarea>`:''}${more(x)}<div class="tp" id="tp-${esc(x.id)}">${shown[x.id]?esc(tps[x.id]||''):''}</div></div>`}).join('')+`</div>`).join('')+triedHtml(day)+eodHtml(day);
+  const eb=$('eod');if(eb)eb.onclick=()=>endDay(day);
   for(const c of $('day').querySelectorAll('input[type=checkbox]'))c.onchange=()=>{if(c.checked)done[c.dataset.id]=1;else{delete done[c.dataset.id];delete log[c.dataset.id]}saveDone();render()};
   for(const c of $('day').querySelectorAll('textarea.note-in'))c.oninput=()=>{const l=log[c.dataset.id];if(l){l.n=c.value;saveDone()}};
-  for(const c of $('day').querySelectorAll('select.out'))c.onchange=()=>{const id=c.dataset.id;if(c.value){log[id]={o:c.value,d:today(),n:(log[id]&&log[id].n)||''};done[id]=1}else delete log[id];saveDone();render();if(c.value=='Other (type it)'){const n=$('day').querySelector(`textarea.note-in[data-id="${id}"]`);if(n)n.focus()}};
+  for(const c of $('day').querySelectorAll('select.out'))c.onchange=()=>{const id=c.dataset.id;if(RETRY.includes(c.value)){log[id]={o:c.value,d:today(),n:''};tries[id]=(tries[id]||0)+1;move[id]={from:day,to:NEXT2[day],why:'retry'};delete done[id]}else if(c.value){log[id]={o:c.value,d:today(),n:(log[id]&&log[id].n)||''};done[id]=1}else delete log[id];saveDone();render();if(c.value=='Other (type it)'){const n=$('day').querySelector(`textarea.note-in[data-id="${id}"]`);if(n)n.focus()}};
   for(const b of $('day').querySelectorAll('button.ai'))b.onclick=()=>talk(b);
   for(const d of $('day').querySelectorAll('details.more'))d.ontoggle=()=>{if(d.open)openMore[d.dataset.id]=1;else delete openMore[d.dataset.id]};
 }
+function triedHtml(d){
+  const ids=Object.keys(move).filter(id=>move[id].from==d&&move[id].to!=d&&move[id].why=='retry');
+  return ids.length?`<h3>Tried today, no answer</h3><div class="list">`+ids.map(id=>`<div class="tried"><b>${esc(id)}</b><span>${esc(log[id]?log[id].o:'No answer')}. Back on ${esc(dayName(move[id].to))}. ${tries[id]>=MAX_TRIES?'Next time: send a card or email.':`Call ${tries[id]} of ${MAX_TRIES}.`}</span></div>`).join('')+`</div>`:''}
+function eodHtml(d){
+  const left=view(d).flatMap(([,it])=>it).filter(x=>!done[x.id]).length;
+  const nx=Object.keys(move).filter(id=>move[id].to=='next');
+  return (left?`<div class="eod"><button id="eod">Done for today: move ${left} left to ${esc(dayName(NEXT1[d]))}</button><span>Anyone not reached yet goes to the top of ${esc(dayName(NEXT1[d]))}.</span></div>`:'')+
+    (d=='Thursday'&&nx.length?`<div class="nextwk"><b>Going to next Tuesday (${nx.length}):</b> ${nx.map(esc).join(', ')}. They'll be at the top when you load next week's files.</div>`:'')}
+function endDay(d){
+  for(const [,it] of view(d))for(const x of it)if(!done[x.id])move[x.id]={from:d,to:NEXT1[d],why:move[x.id]&&move[x.id].why=='retry'?'retry':'left'};
+  saveDone();render();$('msg').textContent=`Moved the rest to ${dayName(NEXT1[d])}.`}
 async function talk(b){
   const x=Object.values(week).flat().flatMap(([,it])=>it).find(r=>r.id==b.dataset.k);if(!x||!sample)return;
   if(shown[x.id]){delete shown[x.id];render();return}   // second click hides
@@ -366,7 +402,7 @@ $('report').addEventListener('click',async()=>{
   }catch(e){reportText=facts;out.textContent=facts}
 });
 $('copyreport').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(reportText||$('reporttext').textContent);$('msg').textContent='Update copied. Paste it into an email to the Director.'}catch(e){$('msg').textContent='Copy was blocked. Select the text and copy it by hand.'}});
-$('reset').addEventListener('click',()=>{done={};log={};saveDone();render();$('msg').textContent='Checkmarks cleared.'});
+$('reset').addEventListener('click',()=>{done={};log={};tries={};for(const id of Object.keys(move))if(move[id].why!='last')delete move[id];saveDone();render();$('msg').textContent='Checkmarks cleared.'});
 $('files').addEventListener('change',async e=>{
   const sets={};
   for(const f of [...e.target.files]){const rows=csv(await f.text());const h=Object.keys(rows[0]||{});
@@ -377,11 +413,13 @@ $('files').addEventListener('change',async e=>{
   if(!sets.d&&!sets.g&&(capMap||zipMap)&&cur){$('msg').textContent='Added your cross-check file.';build(...cur);return}
   if(!sets.d||!sets.g){$('msg').textContent='Need at least the donors file and the gifts file (pick them together).';return}
   $('msg').textContent='Using your files. They stay in this browser.';
+  const carry=Object.keys(move).filter(id=>move[id].to=='next');
   build(sets.d,sets.g,sets.c||[]);
+  if(carry.length){for(const id of Object.keys(move))if(move[id].to!='next'||!BASE[id])delete move[id];for(const id of carry)if(BASE[id])move[id]={from:'last week',to:'Tuesday',why:'last'};saveDone();render()}
 });
 $('copy').addEventListener('click',async()=>{
   const lines=[`Donor call list (gifts through ${asOf})`];
-  for(const [d,parts] of Object.entries(week)){lines.push('',d.toUpperCase());for(const [k,it] of parts)for(const x of it){const w=why(x);lines.push(`[${done[x.id]?'x':' '}] ${x.id} - ${label[x.st]} - ${w.s} (${w.how})${log[x.id]?` >> ${log[x.id].o=='Other (type it)'?'Note':log[x.id].o}${log[x.id].n?': '+log[x.id].n:''}`:''}`)}}
+  for(const d of Object.keys(week)){const parts=view(d);lines.push('',d.toUpperCase());for(const [k,it] of parts)for(const x of it){const w=why(x);lines.push(`[${done[x.id]?'x':' '}] ${x.id} - ${label[x.st]} - ${w.s} (${w.how})${log[x.id]?` >> ${log[x.id].o=='Other (type it)'?'Note':log[x.id].o}${log[x.id].n?': '+log[x.id].n:''}`:''}`)}}
   try{await navigator.clipboard.writeText(lines.join('\n'));$('msg').textContent='Copied. Paste it into an email or a spreadsheet.'}
   catch(e){$('msg').textContent='Copy was blocked here. Select the list and copy it by hand.'}
 });
