@@ -317,9 +317,11 @@ function pref(x){
   const good=(x.convo||[]).filter(c=>!/thank-you card|failed-card/i.test(c.contact_type||'')&&!/no answer|voicemail|^sent$/i.test(c.outcome||''));
   if(good.length&&good.every(c=>/tour|meeting|event/i.test(c.contact_type||'')))return 'inperson';
   return ''}
+const HOME={A:'$1M+',B:'$500K+',C:'$250K+',D:'under $250K'};
+const homeText=x=>{const c=capMap&&capMap[x.id];return c&&HOME[c.band]?`home: ${c.band} (${HOME[c.band]}${capSample?', sample':''})`:''};
 function why(x){
   const sg=signs(x);
-  const extra=[x.type,x.talk?`last contact ${x.talk.date}: ${x.talk.outcome||x.talk.what}`:'no conversation on record',x.owner?'handled by '+x.owner:'not assigned to anyone'].filter(Boolean).join(' · ');
+  const extra=[x.type,homeText(x),x.talk?`last contact ${x.talk.date}: ${x.talk.outcome||x.talk.what}`:'no conversation on record',x.owner?'handled by '+x.owner:'not assigned to anyone'].filter(Boolean).join(' · ');
   let s;
   if(x.st=='due')s=`Gave ${usd(x.hol)} last holiday season. No gift since July 1.`;
   else if(x.st=='lapsed')s=`Gave ${usd(x.prev)} last year. No gift since July 1.`;
