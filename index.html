@@ -86,6 +86,7 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 <li><b>Three days</b>: the coordinator works Tuesday to Thursday. Tuesday gets the biggest asks. Wednesday gets the next asks and card fixes. Thursday gets the lighter calls: win-backs, thank-yous and welcomes.</li>
 <li><b>Call, email or card</b>: if there's no phone number on file, the row says to email or send a card instead.</li>
 <li><b>Home value grade (optional)</b>: the food bank runs a small program on its own computer that matches donor addresses to the appraisal district's property file. It gives this page only donor ID + a grade: A ($1M+ home), B ($500K+), C ($250K+), D. No names, addresses or dollar values.</li>
+<li><b>Cross-checks (optional)</b>: each donor can get up to 4 separate signs they could give more. (1) Home grade A or B from MCAD. (2) Their ZIP code gives a lot to charity, from the IRS's ZIP file, which has no names, only neighborhood totals. (3) They gave stock or through a donor-advised fund. (4) They once gave $1,000 or more. MCAD also tells us if the owner lives at the address, which confirms the address on file is still good. A donor goes in "Could give more" when 2 or more signs agree but they've given under $1,000.</li>
 <li><b>Ideas for what to say</b>: Claude gets only the donor type and the numbers on the row. No ID, no name, no address. It writes three short talking points. A person reads them and decides.</li>
 <li>Checkmarks are saved in this browser only. Nothing is sent and nothing changes in Raiser's Edge.</li>
 </ol>
@@ -96,7 +97,7 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 {
 const MAJOR_GIFT=5000, TOP_TOTAL=2000;
 const PLAN={Tuesday:[['ask',8]],Wednesday:[['ask',4],['card',3]],Thursday:[['win',3],['thx',2],['new',3],['cap',3]]};
-const HEAD={ask:'Ask: they usually give, but haven\'t yet this year',card:'Fix the card: monthly gift stopped',win:'Win back: big givers who\'ve gone quiet',thx:'Just say thank you',new:'Welcome: first gift this year',cap:'Could give more (home grade A or B, small gifts so far)'};
+const HEAD={ask:'Ask: they usually give, but haven\'t yet this year',card:'Fix the card: monthly gift stopped',win:'Win back: big givers who\'ve gone quiet',thx:'Just say thank you',new:'Welcome: first gift this year',cap:'Could give more (several signs agree, small gifts so far)'};
 const NOTE={Tuesday:'The biggest asks. Start here.',Wednesday:'More asks, then quick card fixes.',Thursday:'Lighter calls: win-backs, thank-yous and welcomes.'};
 const label={due:'Due now',lapsed:'Lapsed',behind:'Behind',card:'Card failed',quiet:'Win back',ok:'Thank you',cap:'Could give more',new:'Welcome'};
 const cls={quiet:'soft',cap:'soft',new:'thx',ok:'thx'};
@@ -117,7 +118,7 @@ function csv(t){
 const fyStart=d=>{const y=+d.slice(0,4),m=+d.slice(5,7);return (m>=7?y:y-1)};
 let done={};try{done=JSON.parse(localStorage.getItem('mcfb-done')||'{}')}catch(e){}
 const saveDone=()=>{try{localStorage.setItem('mcfb-done',JSON.stringify(done))}catch(e){}};
-const tps={};let cur=null,capMap=null,week={},asOf='',day='Tuesday',sample=null;
+const tps={};let zipMap=null,cur=null,capMap=null,week={},asOf='',day='Tuesday',sample=null;
 window.claude?.use?.('sample')?.then(s=>{sample=s;if(s)render()}).catch(()=>{});
 
 function build(donors,gifts,contacts){
@@ -128,7 +129,8 @@ function build(donors,gifts,contacts){
   const holA=(cy-1)+'-10-15',holB=(cy-1)+'-12-31';
   const P={};
   for(const g of gifts){
-    const p=P[g.constituent_id]||(P[g.constituent_id]={total:0,largest:0,cur:0,prev:0,prevSame:0,hol:0,last:'',first:'9999'});
+    const p=P[g.constituent_id]||(P[g.constituent_id]={total:0,largest:0,cur:0,prev:0,prevSame:0,hol:0,last:'',first:'9999',vehicle:''});
+    if(/stock|daf/i.test(g.payment_method||'')&&!p.vehicle)p.vehicle=/stock/i.test(g.payment_method)?'stock':'donor-advised fund';
     const a=parseFloat(g.amount)||0,d=g.gift_date;
     p.total+=a;p.largest=Math.max(p.largest,a);if(d>p.last)p.last=d;if(d<p.first)p.first=d;
     if(d>=thisFY)p.cur+=a;else if(d>=lastFY){p.prev+=a;if(d<=samePt)p.prevSame+=a}
@@ -141,11 +143,11 @@ function build(donors,gifts,contacts){
     const id=d.constituent_id,p=P[id];if(!p)continue;
     all+=p.total;
     if(/^y/i.test(d.do_not_solicit||''))continue;
-    const base={id,type:d.constituent_type||'',...p,met:!!touch[id],owner:d.assigned_to||'',phone:!/^n/i.test(d.has_phone||'y'),email:/^y/i.test(d.has_email||''),monthly:parseFloat(d.monthly_amount)||0};
+    const base={id,zip:(d.zip||'').slice(0,5),type:d.constituent_type||'',...p,met:!!touch[id],owner:d.assigned_to||'',phone:!/^n/i.test(d.has_phone||'y'),email:/^y/i.test(d.has_email||''),monthly:parseFloat(d.monthly_amount)||0};
     if(/card failed/i.test(d.monthly_status||''))card.push({...base,st:'card'});
     if(p.first>=thisFY)nw.push({...base,st:'new'});
-    const g=capMap&&capMap[id];
-    if((g=='A'||g=='B')&&p.total<1000)capL.push({...base,st:'cap',grade:g});
+    const sg=signs(base);
+    if((capMap||zipMap)&&sg.n>=2&&p.total<1000)capL.push({...base,st:'cap',sg});
     if(p.largest>=MAJOR_GIFT||p.total>=TOP_TOTAL){
       topSum+=p.total;
       let st='ok';
@@ -161,13 +163,13 @@ function build(donors,gifts,contacts){
     win:top.filter(x=>x.st=='quiet').sort((a,b)=>b.total-a.total),
     thx:top.filter(x=>x.st=='ok'&&!x.met).sort((a,b)=>b.total-a.total),
     new:nw.sort((a,b)=>b.total-a.total),
-    cap:capL.sort((a,b)=>a.grade.localeCompare(b.grade)||b.total-a.total)
+    cap:capL.sort((a,b)=>b.sg.n-a.sg.n||b.total-a.total)
   };
   week={};const used={};
   for(const [dname,parts] of Object.entries(PLAN)){
     week[dname]=[];
     for(const [k,n] of parts){
-      if(k=='cap'&&!capMap)continue;
+      if(k=='cap'&&!capMap&&!zipMap)continue;
       const s=used[k]||0;const items=pools[k].slice(s,s+n);used[k]=s+n;
       if(items.length)week[dname].push([k,items]);
     }
@@ -181,19 +183,30 @@ function build(donors,gifts,contacts){
   ].map(([b,s,bar])=>`<div class="fig"><b>${esc(b)}</b><span>${esc(s)}</span>${bar!=null?`<div class="bar"><i style="width:${Math.round(bar*100)}%"></i></div>`:''}</div>`).join('');
   render();
 }
+function signs(x){
+  // Cross-checks for "could give more". Each one is a separate source.
+  const c=capMap&&capMap[x.id],z=zipMap&&zipMap[x.zip],L=[];let max=2;
+  if(capMap){max++;if(c&&(c.band=='A'||c.band=='B'))L.push('home grade '+c.band+' (MCAD)')}
+  if(zipMap){max++;if(z&&z.grade=='High')L.push('high-giving ZIP (IRS)')}
+  if(x.vehicle)L.push('gave '+x.vehicle);
+  if(x.largest>=1000)L.push('one gift of '+usd(x.largest));
+  return {n:L.length,max,L,addr:c&&c.hs=='yes'};
+}
 function why(x){
-  const extra=[x.type,capMap&&capMap[x.id]&&capMap[x.id]!='no match'?'home grade '+capMap[x.id]:'',x.met?'':'never had a call or visit',x.owner?'owner: '+x.owner:'no staff owner'].filter(Boolean).join(' · ');
+  const sg=signs(x);
+  const extra=[x.type,sg.addr?'address confirmed (owner lives there)':'',x.met?'':'never had a call or visit',x.owner?'owner: '+x.owner:'no staff owner'].filter(Boolean).join(' · ');
   let s;
   if(x.st=='due')s=`Gave ${usd(x.hol)} last holiday season. Nothing yet this year.`;
   else if(x.st=='lapsed')s=`Gave ${usd(x.prev)} last year. Nothing yet this year.`;
   else if(x.st=='behind')s=`Gave ${usd(x.prev)} last year. Only ${usd(x.cur)} so far this year.`;
   else if(x.st=='card')s=`Gives ${usd(x.monthly)} a month, but the card didn't go through.`;
   else if(x.st=='new')s=`First gift ever: ${usd(x.total)} on ${x.first}.`;
-  else if(x.st=='cap')s=`Home grade ${x.grade}, but has given ${usd(x.total)} since 2024.`;
+  else if(x.st=='cap')s=`${sg.n} of ${sg.max} signs say they could give more: ${sg.L.join(', ')}. Has given ${usd(x.total)} since 2024.`;
   else if(x.st=='quiet')s=`Gave ${usd(x.total)} since 2024. Last gift ${x.last}.`;
   else s=`Gave ${usd(x.total)} since 2024 (${usd(x.cur)} this year). On track.`;
   const how=x.phone?'Call':x.email?'Email (no phone on file)':'Send a card (no phone or email)';
-  return {s,extra,how};
+  const cross=(capMap||zipMap)&&x.st!='cap'&&sg.n?`Signs they could give more: ${sg.n} of ${sg.max} (${sg.L.join(', ')})`:'';
+  return {s,extra:[extra,cross].filter(Boolean).join(' · '),how};
 }
 function render(){
   const days=Object.keys(week);if(!days.length)return;
@@ -229,8 +242,9 @@ async function loadSample(){
     build(csv(d),csv(g),csv(c));
   }catch(e){$('lede').textContent='Could not load the sample data. Try "Load your own files".'}
 }
-const setCap=rows=>{capMap=Object.fromEntries(rows.map(r=>[r.constituent_id,r.capacity_band]))};
-$('sample').addEventListener('click',()=>{capMap=null;loadSample()});
+const setCap=rows=>{capMap=Object.fromEntries(rows.map(r=>[r.constituent_id,{band:r.capacity_band,hs:r.homestead||''}]))};
+const setZip=rows=>{zipMap=Object.fromEntries(rows.map(r=>[String(r.zip).padStart(5,'0'),{grade:r.giving_grade,gift:+r.avg_gift}]))};
+$('sample').addEventListener('click',()=>{capMap=null;zipMap=null;loadSample()});
 $('capsample').addEventListener('click',async()=>{
   try{setCap(csv(await (await fetch('data/capacity_bands.csv')).text()));$('msg').textContent='Added sample home-value grades (made-up addresses and values). See Thursday.';if(cur)build(...cur)}
   catch(e){$('msg').textContent='Could not load the sample grades.'}
@@ -240,9 +254,10 @@ $('files').addEventListener('change',async e=>{
   const sets={};
   for(const f of [...e.target.files]){const rows=csv(await f.text());const h=Object.keys(rows[0]||{});
     if(h.includes('capacity_band'))setCap(rows);
+    else if(h.includes('giving_grade'))setZip(rows);
     else if(h.includes('gift_date'))sets.g=rows;else if(h.includes('contact_type'))sets.c=rows;else if(h.includes('constituent_id'))sets.d=rows;}
   e.target.value='';
-  if(!sets.d&&!sets.g&&capMap&&cur){$('msg').textContent='Added your home-value grades.';build(...cur);return}
+  if(!sets.d&&!sets.g&&(capMap||zipMap)&&cur){$('msg').textContent='Added your cross-check file.';build(...cur);return}
   if(!sets.d||!sets.g){$('msg').textContent='Need at least the donors file and the gifts file (pick them together).';return}
   $('msg').textContent='Using your files. They stay in this browser.';
   build(sets.d,sets.g,sets.c||[]);

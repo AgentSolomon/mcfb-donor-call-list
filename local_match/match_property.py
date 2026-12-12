@@ -4,7 +4,8 @@ Local-only property match for the donor call list.
 Runs on the food bank's own computer. It reads:
   1. donor addresses exported from Raiser's Edge (ID, street, ZIP)
   2. the property file downloaded from the appraisal district (MCAD)
-and writes ONE file: donor ID + a capacity band (A/B/C/D).
+and writes ONE file: donor ID + a capacity band (A/B/C/D) + whether the
+property is the owner's homestead (a sign the address on file is still good).
 No names, no addresses and no dollar values go into the output.
 
 It uses only Python's standard library and never touches the internet.
@@ -105,18 +106,18 @@ def main(donor_file, mcad_file, out_file):
             continue
         key = clean(street, zipcode)
         homes[key] = max((hs, value), homes.get(key, (False, 0)))
-    homes = {k: v for k, (_, v) in homes.items()}
 
     counts = {}
     with open(donor_file, newline="", encoding="utf-8-sig") as f, \
          open(out_file, "w", newline="") as out:
         w = csv.writer(out)
-        w.writerow(["constituent_id", "capacity_band"])
+        w.writerow(["constituent_id", "capacity_band", "homestead"])
         for row in csv.DictReader(f):
-            value = homes.get(clean(row[DONOR_STREET], row[DONOR_ZIP]))
-            b = band(value) if value is not None else "no match"
+            hit = homes.get(clean(row[DONOR_STREET], row[DONOR_ZIP]))
+            b = band(hit[1]) if hit else "no match"
+            hs = ("yes" if hit[0] else "no") if hit else ""
             counts[b] = counts.get(b, 0) + 1
-            w.writerow([row[DONOR_ID], b])          # ID and band only
+            w.writerow([row[DONOR_ID], b, hs])      # ID, band, homestead only
 
     print(f"Read {len(homes):,} property addresses. Wrote {out_file}.")
     for b in ["A", "B", "C", "D", "no match"]:
