@@ -318,7 +318,7 @@ function pref(x){
   if(good.length&&good.every(c=>/tour|meeting|event/i.test(c.contact_type||'')))return 'inperson';
   return ''}
 const HOME={A:'$1M+',B:'$500K+',C:'$250K+',D:'under $250K'};
-const homeText=x=>{const c=capMap&&capMap[x.id];return c&&HOME[c.band]?`home: ${c.band} (${HOME[c.band]}${capSample?', sample':''})`:''};
+const homeText=x=>{const c=capMap&&capMap[x.id];return c&&c.band=='A'?`home worth $1M+${capSample?' (sample)':''}`:''};   // only the top grade is shown on the row
 function why(x){
   const sg=signs(x);
   const extra=[x.type,homeText(x),x.talk?`last contact ${x.talk.date}: ${x.talk.outcome||x.talk.what}`:'no conversation on record',x.owner?'handled by '+x.owner:'not assigned to anyone'].filter(Boolean).join(' · ');
