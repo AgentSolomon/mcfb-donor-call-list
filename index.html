@@ -38,6 +38,7 @@ p{max-width:70ch;color:var(--dim);margin:0 0 12px}
 .tag{font-size:13px;padding:4px 10px;border-radius:20px;background:var(--rose);color:#1a0f1f;font-weight:600;white-space:nowrap}
 .tag.soft{background:var(--dusk);color:#fff}.tag.thx{background:#fff;color:#1a0f1f}
 .how{font-size:13px;color:var(--dim)}
+.out{font:14px Inter,sans-serif;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 8px;max-width:100%}
 .ai{font:600 13px Inter,sans-serif;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--rose);cursor:pointer}
 @media(max-width:640px){.row{grid-template-columns:44px minmax(0,1fr)}.row .why,.row .side,.row .tp{grid-column:2}.row .side{flex-direction:row;align-items:center;flex-wrap:wrap}}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
@@ -67,9 +68,12 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 <div class="tools">
   <button class="main" id="copy">Copy this week's list</button>
   <label class="btn">Load this week's files<input type="file" id="files" multiple accept=".csv"></label>
+  <button id="export">Save call notes for Raiser's Edge</button>
+  <button id="report">Write this week's update</button>
   <button id="reset">Clear checkmarks</button>
 </div>
 <p id="msg" role="status"></p>
+<div id="reportbox" hidden><h2>This week's update (draft)</h2><p class="note">Written by Claude from totals and donor IDs only. Read it and edit before sending.</p><div class="tp" id="reporttext" style="display:block;margin:8px 0 12px"></div><button id="copyreport">Copy the update</button></div>
 <details>
 <summary>Demo</summary>
 <p class="note">The sample uses invented donors. Home-value grades are made up too. Neighborhood giving is real IRS data by ZIP code (2023 tax year, no names).</p>
@@ -99,6 +103,9 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 <li><b>Home value grade (optional)</b>: the food bank runs a small program on its own computer that matches donor addresses to the appraisal district's property file. It gives this page only donor ID + a grade: A ($1M+ home), B ($500K+), C ($250K+), D. No names, addresses or dollar values.</li>
 <li><b>Cross-checks (optional)</b>: each donor can get up to 4 separate signs they could give more. (1) Home grade A or B from MCAD. (2) Their ZIP code gives a lot to charity, from the IRS's ZIP file, which has no names, only neighborhood totals. (3) They gave stock or through a donor-advised fund. (4) They once gave $1,000 or more. MCAD also tells us if the owner lives at the address, which confirms the address on file is still good. A donor goes in "Could give more" when 2 or more signs agree but they've given under $1,000.</li>
 <li><b>Ideas for what to say</b>: Claude gets only the donor type and the numbers on the row. No ID, no name, no address. It writes three short talking points. A person reads them and decides.</li>
+<li><b>Already talked to</b>: anyone with a call, meeting or tour in the last 2 weeks is skipped, so nobody gets called twice. Each row shows the last conversation and how it went.</li>
+<li><b>Handled by the Development Director</b>: those rows say "Pass to Development Director" so the coordinator flags them instead of calling out of the blue.</li>
+<li><b>What happened?</b> Pick a result after each call. "Save call notes" makes a spreadsheet (date, donor ID, result) that staff enter into Raiser's Edge. "Write this week's update" has Claude draft a short note to the Director from the totals and donor IDs only.</li>
 <li>Checkmarks are saved in this browser only. Nothing is sent and nothing changes in Raiser's Edge.</li>
 </ol>
 <p class="note">Sample data: invented donors from the Houston Claude Code Impact Lab (Dec 2026). To use real data, export three files from Raiser's Edge (donors, gifts, contact log) with the same column names, then use "Load your own files". The files stay in your browser.</p>
@@ -107,7 +114,7 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 <script>
 {
 const MAJOR_GIFT=5000, TOP_TOTAL=2000;
-const PLAN={Tuesday:[['ask',8]],Wednesday:[['ask',4],['card',3]],Thursday:[['win',3],['thx',2],['new',3],['cap',3]]};
+const PLAN={Tuesday:[['ask',8]],Wednesday:[['ask',4],['card',3]],Thursday:[['win',3],['thx',2],['new',2],['cap',2]]};
 const HEAD={ask:'Big givers who haven\'t given yet this year',card:'Monthly givers whose card didn\'t work',win:'Big givers we haven\'t heard from in over a year',thx:'Big givers to simply thank (no ask)',new:'New donors to welcome',cap:'People who could probably give more'};
 const NOTE={Tuesday:'Most important calls. Start at the top.',Wednesday:'More calls, then quick card fixes.',Thursday:'Easy, friendly calls.'};
 const label={due:'Gives every December',lapsed:'Missed this year',behind:'Giving less',card:'Card didn\'t work',quiet:'Quiet over a year',ok:'Say thanks',cap:'Could give more',new:'New donor'};
@@ -127,9 +134,11 @@ function csv(t){
   return rows.map(r=>Object.fromEntries(h.map((k,i)=>[k,(r[i]||'').trim()])));
 }
 const fyStart=d=>{const y=+d.slice(0,4),m=+d.slice(5,7);return (m>=7?y:y-1)};
-let done={};try{done=JSON.parse(localStorage.getItem('mcfb-done')||'{}')}catch(e){}
-const saveDone=()=>{try{localStorage.setItem('mcfb-done',JSON.stringify(done))}catch(e){}};
-const tps={},shown={};let zipMap=null,cur=null,capMap=null,week={},asOf='',day='Tuesday',sample=null;
+let done={},log={};try{done=JSON.parse(localStorage.getItem('mcfb-done')||'{}');log=JSON.parse(localStorage.getItem('mcfb-log')||'{}')}catch(e){}
+const OUT=['Talked: will give','Talked: not right now','Left voicemail','No answer','Sent email or card','Wants a tour','Passed to Director','Card updated','Asked not to be contacted'];
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const saveDone=()=>{try{localStorage.setItem('mcfb-done',JSON.stringify(done));localStorage.setItem('mcfb-log',JSON.stringify(log))}catch(e){}};
+const tps={},shown={};let stats='',skipped=[],zipMap=null,cur=null,capMap=null,week={},asOf='',day='Tuesday',sample=null;
 window.claude?.use?.('sample')?.then(s=>{sample=s;if(s)render()}).catch(()=>{});
 
 function build(donors,gifts,contacts){
@@ -148,13 +157,19 @@ function build(donors,gifts,contacts){
     if(d>=holA&&d<=holB)p.hol+=a;
   }
   const touch={};
-  for(const c of contacts)if(c.contact_type&&!/thank-you card/i.test(c.contact_type))touch[c.constituent_id]=true;
+  const talk={};
+  for(const c of contacts)if(c.contact_type&&!/thank-you card/i.test(c.contact_type)){touch[c.constituent_id]=true;
+    if(!talk[c.constituent_id]||c.date>talk[c.constituent_id].date)talk[c.constituent_id]={date:c.date,what:c.contact_type,outcome:c.outcome||''}}
+  const recent=new Date(asOf+'T12:00:00');recent.setDate(recent.getDate()-14);
+  const recentStr=recent.getFullYear()+'-'+String(recent.getMonth()+1).padStart(2,'0')+'-'+String(recent.getDate()).padStart(2,'0');
+  skipped=[];
   let all=0,topSum=0;const top=[],card=[],nw=[],capL=[];
   for(const d of donors){
     const id=d.constituent_id,p=P[id];if(!p)continue;
     all+=p.total;
     if(/^y/i.test(d.do_not_solicit||''))continue;
-    const base={id,zip:(d.zip||'').slice(0,5),type:d.constituent_type||'',...p,met:!!touch[id],owner:d.assigned_to||'',phone:!/^n/i.test(d.has_phone||'y'),email:/^y/i.test(d.has_email||''),monthly:parseFloat(d.monthly_amount)||0};
+    const recentTalk=!!(talk[id]&&talk[id].date>=recentStr);if(recentTalk)skipped.push(id);
+    const base={recentTalk,talk:talk[id]||null,id,zip:(d.zip||'').slice(0,5),type:d.constituent_type||'',...p,met:!!touch[id],owner:d.assigned_to||'',phone:!/^n/i.test(d.has_phone||'y'),email:/^y/i.test(d.has_email||''),monthly:parseFloat(d.monthly_amount)||0};
     if(/card failed/i.test(d.monthly_status||''))card.push({...base,st:'card'});
     if(p.first>=thisFY)nw.push({...base,st:'new'});
     const sg=signs(base);
@@ -168,13 +183,14 @@ function build(donors,gifts,contacts){
       top.push({...base,st});
     }
   }
+  const fresh=a=>a.filter(x=>!x.recentTalk);
   const pools={
-    ask:top.filter(x=>['due','lapsed','behind'].includes(x.st)).sort((a,b)=>(b.prev-b.cur)-(a.prev-a.cur)),
-    card:card.sort((a,b)=>b.monthly-a.monthly||b.total-a.total),
-    win:top.filter(x=>x.st=='quiet').sort((a,b)=>b.total-a.total),
-    thx:top.filter(x=>x.st=='ok'&&!x.met).sort((a,b)=>b.total-a.total),
-    new:nw.sort((a,b)=>b.total-a.total),
-    cap:capL.sort((a,b)=>b.sg.n-a.sg.n||b.total-a.total)
+    ask:fresh(top.filter(x=>['due','lapsed','behind'].includes(x.st)).sort((a,b)=>(b.prev-b.cur)-(a.prev-a.cur))),
+    card:fresh(card.sort((a,b)=>b.monthly-a.monthly||b.total-a.total)),
+    win:fresh(top.filter(x=>x.st=='quiet').sort((a,b)=>b.total-a.total)),
+    thx:fresh(top.filter(x=>x.st=='ok'&&!x.met).sort((a,b)=>b.total-a.total)),
+    new:fresh(nw.sort((a,b)=>b.total-a.total)),
+    cap:fresh(capL.sort((a,b)=>b.sg.n-a.sg.n||b.total-a.total))
   };
   week={};const used={};
   for(const [dname,parts] of Object.entries(PLAN)){
@@ -186,6 +202,7 @@ function build(donors,gifts,contacts){
     }
   }
   const atRisk=top.filter(x=>x.st!='ok'),riskUsd=atRisk.reduce((s,x)=>s+x.prev,0),share=all?topSum/all:0;
+  stats=`${top.length} top givers bring in ${Math.round(share*100)}% of all money; ${atRisk.length} of them haven't given like usual this year (they gave ${usd(riskUsd)} last year).`;
   $('figs').innerHTML=[
     [top.length,`top givers out of ${Object.keys(P).length.toLocaleString()} people and groups who gave`],
     [Math.round(share*100)+'%',`of all the money comes from these top givers`,share],
@@ -205,7 +222,7 @@ function signs(x){
 }
 function why(x){
   const sg=signs(x);
-  const extra=[x.type,sg.addr?'address confirmed (owner lives there)':'',x.met?'':'never had a call or visit',x.owner?'handled by '+x.owner:'not assigned to anyone'].filter(Boolean).join(' · ');
+  const extra=[x.type,sg.addr?'address confirmed (owner lives there)':'',x.talk?`last talk ${x.talk.date}: ${x.talk.outcome||x.talk.what}`:'never had a call or visit',x.owner?'handled by '+x.owner:'not assigned to anyone'].filter(Boolean).join(' · ');
   let s;
   if(x.st=='due')s=`Gave ${usd(x.hol)} last holiday season. Nothing yet this year.`;
   else if(x.st=='lapsed')s=`Gave ${usd(x.prev)} last year. Nothing yet this year.`;
@@ -215,7 +232,7 @@ function why(x){
   else if(x.st=='cap')s=`${sg.n} of ${sg.max} signs say they could give more: ${sg.L.join(', ')}. Has given ${usd(x.total)} since 2024.`;
   else if(x.st=='quiet')s=`Gave ${usd(x.total)} since 2024. Last gift ${x.last}.`;
   else s=`Gave ${usd(x.total)} since 2024 (${usd(x.cur)} this year). On track.`;
-  const how=x.phone?'Call':x.email?'Email (no phone on file)':'Send a card (no phone or email)';
+  const how=/director/i.test(x.owner)?'Pass to Development Director':x.phone?'Call':x.email?'Email (no phone on file)':'Send a card (no phone or email)';
   const cross=(capMap||zipMap)&&x.st!='cap'&&sg.n?`Signs they could give more: ${sg.n} of ${sg.max} (${sg.L.join(', ')})`:'';
   return {s,extra:[extra,cross].filter(Boolean).join(' · '),how};
 }
@@ -224,14 +241,15 @@ function render(){
   const count=d=>week[d].reduce((n,[,it])=>n+it.length,0);
   const doneIn=d=>week[d].reduce((n,[,it])=>n+it.filter(x=>done[x.id]).length,0);
   const total=days.reduce((n,d)=>n+count(d),0),fin=days.reduce((n,d)=>n+doneIn(d),0);
-  $('lede').textContent=`${total} donors this week. ${fin} done so far. (Gifts counted through ${asOf}.)`;
+  $('lede').textContent=`${total} donors this week. ${fin} done so far. (Gifts counted through ${asOf}.${skipped.length?` Skipped ${skipped.length} someone already talked to in the last 2 weeks.`:''})`;
   $('tabs').innerHTML=days.map(d=>`<button role="tab" id="t-${d}" aria-selected="${d==day}">${d} · ${doneIn(d)}/${count(d)}</button>`).join('');
   for(const d of days)$('t-'+d).onclick=()=>{day=d;render()};
   let n=0;
   $('day').innerHTML=`<div class="dayhead"><h2>${day}</h2><span class="note">${NOTE[day]}</span></div>`+
     week[day].map(([k,items])=>`<h3>${esc(HEAD[k])}</h3><div class="list">`+items.map(x=>{n++;const w=why(x);
-      return `<div class="row${done[x.id]?' done':''}"><input type="checkbox" data-id="${esc(x.id)}" aria-label="Done with ${esc(x.id)}" ${done[x.id]?'checked':''}><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="side"><span class="tag ${cls[x.st]||''}">${label[x.st]}</span><span class="how">${esc(w.how)}</span>${sample?`<button class="ai" data-k="${esc(x.id)}" aria-expanded="${!!shown[x.id]}">${shown[x.id]?'Hide ideas':'Ideas for what to say'}</button>`:''}</span><div class="tp" id="tp-${esc(x.id)}">${shown[x.id]?esc(tps[x.id]||''):''}</div></div>`}).join('')+`</div>`).join('');
-  for(const c of $('day').querySelectorAll('input[type=checkbox]'))c.onchange=()=>{if(c.checked)done[c.dataset.id]=1;else delete done[c.dataset.id];saveDone();render()};
+      return `<div class="row${done[x.id]?' done':''}"><input type="checkbox" data-id="${esc(x.id)}" aria-label="Done with ${esc(x.id)}" ${done[x.id]?'checked':''}><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="side"><span class="tag ${cls[x.st]||''}">${label[x.st]}</span><span class="how">${esc(w.how)}</span><select class="out" data-id="${esc(x.id)}" aria-label="What happened with ${esc(x.id)}"><option value="">What happened?</option>${OUT.map(o=>`<option${log[x.id]&&log[x.id].o==o?' selected':''}>${esc(o)}</option>`).join('')}</select>${sample?`<button class="ai" data-k="${esc(x.id)}" aria-expanded="${!!shown[x.id]}">${shown[x.id]?'Hide ideas':'Ideas for what to say'}</button>`:''}</span><div class="tp" id="tp-${esc(x.id)}">${shown[x.id]?esc(tps[x.id]||''):''}</div></div>`}).join('')+`</div>`).join('');
+  for(const c of $('day').querySelectorAll('input[type=checkbox]'))c.onchange=()=>{if(c.checked)done[c.dataset.id]=1;else{delete done[c.dataset.id];delete log[c.dataset.id]}saveDone();render()};
+  for(const c of $('day').querySelectorAll('select.out'))c.onchange=()=>{const id=c.dataset.id;if(c.value){log[id]={o:c.value,d:today()};done[id]=1}else delete log[id];saveDone();render()};
   for(const b of $('day').querySelectorAll('button.ai'))b.onclick=()=>talk(b);
 }
 async function talk(b){
@@ -270,7 +288,36 @@ $('zipreal').addEventListener('click',async()=>{
   try{setZip(csv(await (await fetch('data/zip_giving.csv')).text()));$('msg').textContent='Added real IRS giving-by-ZIP numbers (2023 tax year, no names). See Thursday.';if(cur)build(...cur)}
   catch(e){$('msg').textContent='Could not load the ZIP data.'}
 });
-$('reset').addEventListener('click',()=>{done={};saveDone();render();$('msg').textContent='Checkmarks cleared.'});
+const allRows=()=>Object.entries(week).flatMap(([d,parts])=>parts.flatMap(([k,it])=>it.map(x=>({...x,day:d}))));
+$('export').addEventListener('click',async()=>{
+  const rows=allRows().filter(x=>log[x.id]);
+  if(!rows.length){$('msg').textContent='Nothing logged yet. Pick "What happened?" on a donor first.';return}
+  const text='date,constituent_id,contact_type,outcome\n'+rows.map(x=>[log[x.id].d,x.id,/email|card/i.test(log[x.id].o)?'Email or card':/director/i.test(log[x.id].o)?'Internal handoff':'Phone call',log[x.id].o].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n')+'\n';
+  let saved=false;
+  try{const dl=await window.claude?.use?.('downloads');if(dl){await dl.save({filename:`call-notes-${today()}.csv`,data:new Blob([text],{type:'text/csv'})});saved=true;$('msg').textContent=`Saved ${rows.length} call notes. A staff member types or imports them into Raiser's Edge.`}}catch(e){}
+  if(!saved){try{await navigator.clipboard.writeText(text);$('msg').textContent=`Copied ${rows.length} call notes (as spreadsheet rows). Paste into a spreadsheet, then into Raiser's Edge.`}catch(e){$('msg').textContent='Could not save or copy here.'}}
+});
+let reportText='';
+$('report').addEventListener('click',async()=>{
+  const rows=allRows(),box=$('reportbox'),out=$('reporttext');box.hidden=false;
+  const counts={};for(const x of rows)if(log[x.id])counts[log[x.id].o]=(counts[log[x.id].o]||0)+1;
+  const facts=[`Week of gifts counted through ${asOf}.`,`Donors on this week's list: ${rows.length}. Reached out to: ${rows.filter(x=>done[x.id]).length}.`,
+    `Outcomes: ${Object.entries(counts).map(([k,v])=>k+' '+v).join('; ')||'none logged yet'}.`,
+    `Said they will give: ${rows.filter(x=>log[x.id]&&/will give/.test(log[x.id].o)).map(x=>x.id).join(', ')||'none yet'}.`,
+    `Wants a tour: ${rows.filter(x=>log[x.id]&&/tour/.test(log[x.id].o)).map(x=>x.id).join(', ')||'none'}.`,
+    `Big givers not reached yet (ID, gave last year): ${rows.filter(x=>!done[x.id]&&['due','lapsed','behind'].includes(x.st)).slice(0,6).map(x=>x.id+' '+usd(x.prev)).join('; ')||'none'}.`,
+    `Handled by the Director and flagged this week: ${rows.filter(x=>/director/i.test(x.owner)&&['due','lapsed','behind','quiet'].includes(x.st)).map(x=>x.id).join(', ')||'none'}.`,
+    `Monthly cards that failed on the list: ${rows.filter(x=>x.st=='card').length}, updated: ${rows.filter(x=>x.st=='card'&&log[x.id]&&/card updated/i.test(log[x.id].o)).length}.`,
+    `Big picture: ${stats}`].join('\n');
+  if(!sample){reportText=facts;out.textContent=facts;return}
+  out.textContent='Writing…';
+  try{
+    const r=await sample(`Write a short weekly update from the part-time Donor Relations Coordinator to the Development Director at a county food bank. Use ONLY the facts below. Plain, friendly, under 150 words. Start with one sentence on how the week went, then 3 to 5 short bullet points (start each with "- "): wins, donors the Director should personally follow up with (by ID), and anything stuck. Refer to donors only by their ID exactly as given. Don't invent names, numbers or facts.\n\nFacts:\n${facts}`,{modelTier:'quick',onText:({text})=>{out.textContent=text}});
+    reportText=r.text;out.textContent=r.text;
+  }catch(e){reportText=facts;out.textContent=facts}
+});
+$('copyreport').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(reportText||$('reporttext').textContent);$('msg').textContent='Update copied. Paste it into an email to the Director.'}catch(e){$('msg').textContent='Copy was blocked. Select the text and copy it by hand.'}});
+$('reset').addEventListener('click',()=>{done={};log={};saveDone();render();$('msg').textContent='Checkmarks cleared.'});
 $('files').addEventListener('change',async e=>{
   const sets={};
   for(const f of [...e.target.files]){const rows=csv(await f.text());const h=Object.keys(rows[0]||{});

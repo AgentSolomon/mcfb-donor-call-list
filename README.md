@@ -5,7 +5,7 @@
 **Built at:** Houston Claude Code Impact Lab, December 12, 2026
 
 ## In one line
-A weekly list of about 23 donor IDs for the part-time Donor Relations Coordinator. It's split into Tuesday, Wednesday and Thursday piles, and each ID has a one-line reason in plain words.
+A weekly list of about 24 donor IDs for the part-time Donor Relations Coordinator. It's split into Tuesday, Wednesday and Thursday piles, and each ID has a one-line reason in plain words.
 
 ## Who it's for
 The part-time Donor Relations Coordinator (Tuesday to Thursday). Right now they pull lists from Raiser's Edge by hand. With this, they open one page and get this week's calls, biggest dollars first.
@@ -16,9 +16,14 @@ It reads a Raiser's Edge export (donors, gifts, contact log). It finds the top g
 The week is split into the coordinator's three days:
 - **Tuesday:** the 8 biggest asks (top givers who usually give and haven't yet this year)
 - **Wednesday:** 4 more asks, plus 3 monthly donors whose card failed
-- **Thursday:** lighter calls. That's 3 win-backs (big givers quiet for over a year), 2 thank-yous (top givers who have never had a call), and 3 welcome calls for first-time donors. If home-value grades are loaded, it adds 3 "could give more" donors.
+- **Thursday:** easy, friendly calls. That's 3 big givers quiet for over a year, 2 thank-yous (top givers who have never had a call), 2 new-donor welcomes and 2 "could give more" donors.
 
-Each row says whether to **call, email or send a card**, based on what contact info is on file. It has a **done checkbox** (saved in that browser) and an **"Ideas for what to say"** button. That button asks Claude for three talking points.
+Each row says whether to **call, email or send a card**, based on what contact info is on file. Donors handled by the Development Director say **"Pass to Development Director"**. Each row shows the **last conversation and how it went**. Anyone talked to in the last 2 weeks is skipped. Each row also has:
+- a **done checkbox**
+- a **"What happened?"** picker (will give, voicemail, wants a tour...)
+- an **"Ideas for what to say"** button, where Claude writes three talking points
+
+**Save call notes for Raiser's Edge** makes a small spreadsheet (date, donor ID, result) for staff to enter into the donor database. **Write this week's update** has Claude draft the coordinator's weekly note to the Director from totals and IDs only. That takes on part of the Director's ~10 reports a month.
 
 ## How to try it
 1. Open the page: https://claude.ai/artifact/5FMoFz4Ti8Uj8VPyioegRN (or open `index.html` from this repo in a browser).
@@ -51,7 +56,7 @@ Math in code, words from Claude. Every flag and number on the list is plain math
 - The development director agrees on the thresholds.
 
 ## What we'd build next
-- Let the coordinator log the call result (left voicemail, will give, etc.) and carry unfinished calls to next week.
+- Carry unfinished calls into next week's list automatically.
 - Read MCAD's real export format directly, and test the match rate on real addresses (with the food bank's approval).
 
 ## Team
