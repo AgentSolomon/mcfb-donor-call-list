@@ -38,6 +38,7 @@ p{max-width:70ch;color:var(--dim);margin:0 0 12px}
 .tag{font-size:13px;padding:4px 10px;border-radius:20px;background:var(--rose);color:#1a0f1f;font-weight:600;white-space:nowrap}
 .tag.soft{background:var(--dusk);color:#fff}.tag.thx{background:#fff;color:#1a0f1f}
 .how{font-size:13px;color:var(--dim)}
+.note-in{font:16px Inter,sans-serif;min-height:40px;border-radius:8px;border:1px solid var(--rose);background:var(--bg);color:var(--ink);padding:6px 10px;width:100%;max-width:320px}
 .out{font:14px Inter,sans-serif;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 8px;max-width:100%}
 .ai{font:600 13px Inter,sans-serif;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--rose);cursor:pointer}
 @media(max-width:640px){.row{grid-template-columns:44px minmax(0,1fr)}.row .why,.row .side,.row .tp{grid-column:2}.row .side{flex-direction:row;align-items:center;flex-wrap:wrap}}
@@ -139,7 +140,7 @@ function csv(t){
 }
 const fyStart=d=>{const y=+d.slice(0,4),m=+d.slice(5,7);return (m>=7?y:y-1)};
 let done={},log={};try{done=JSON.parse(localStorage.getItem('mcfb-done')||'{}');log=JSON.parse(localStorage.getItem('mcfb-log')||'{}')}catch(e){}
-const OUT=['Talked: will give','Talked: not right now','Left voicemail','No answer','Sent email or card','Wants a tour','Passed to Director','Card updated','Asked not to be contacted'];
+const OUT=['Talked: will give','Talked: not right now','Left voicemail','No answer','Sent email or card','Wants a tour','Passed to Director','Card updated','Asked not to be contacted','Other (type it)'];
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const saveDone=()=>{try{localStorage.setItem('mcfb-done',JSON.stringify(done));localStorage.setItem('mcfb-log',JSON.stringify(log))}catch(e){}};
 const tps={},shown={};let stats='',skipped=[],zipMap=null,cur=null,capMap=null,week={},asOf='',day='Tuesday',sample=null;
@@ -251,9 +252,10 @@ function render(){
   let n=0;
   $('day').innerHTML=`<div class="dayhead"><h2>${day}</h2><span class="note">${NOTE[day]}</span></div>`+
     week[day].map(([k,items])=>`<h3>${esc(HEAD[k])}</h3><div class="list">`+items.map(x=>{n++;const w=why(x);
-      return `<div class="row${done[x.id]?' done':''}"><input type="checkbox" data-id="${esc(x.id)}" aria-label="Done with ${esc(x.id)}" ${done[x.id]?'checked':''}><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="side"><span class="tag ${cls[x.st]||''}">${label[x.st]}</span><span class="how">${esc(w.how)}</span><select class="out" data-id="${esc(x.id)}" aria-label="What happened with ${esc(x.id)}"><option value="">What happened?</option>${OUT.map(o=>`<option${log[x.id]&&log[x.id].o==o?' selected':''}>${esc(o)}</option>`).join('')}</select>${sample?`<button class="ai" data-k="${esc(x.id)}" aria-expanded="${!!shown[x.id]}">${shown[x.id]?'Hide ideas':'Ideas for what to say'}</button>`:''}</span><div class="tp" id="tp-${esc(x.id)}">${shown[x.id]?esc(tps[x.id]||''):''}</div></div>`}).join('')+`</div>`).join('');
+      return `<div class="row${done[x.id]?' done':''}"><input type="checkbox" data-id="${esc(x.id)}" aria-label="Done with ${esc(x.id)}" ${done[x.id]?'checked':''}><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="side"><span class="tag ${cls[x.st]||''}">${label[x.st]}</span><span class="how">${esc(w.how)}</span><select class="out" data-id="${esc(x.id)}" aria-label="What happened with ${esc(x.id)}"><option value="">What happened?</option>${OUT.map(o=>`<option${log[x.id]&&log[x.id].o==o?' selected':''}>${esc(o)}</option>`).join('')}</select>${log[x.id]&&log[x.id].o=='Other (type it)'?`<input class="note-in" data-id="${esc(x.id)}" maxlength="200" placeholder="What happened? (no names or phone numbers)" aria-label="Note for ${esc(x.id)}" value="${esc(log[x.id].n||'')}">`:''}${sample?`<button class="ai" data-k="${esc(x.id)}" aria-expanded="${!!shown[x.id]}">${shown[x.id]?'Hide ideas':'Ideas for what to say'}</button>`:''}</span><div class="tp" id="tp-${esc(x.id)}">${shown[x.id]?esc(tps[x.id]||''):''}</div></div>`}).join('')+`</div>`).join('');
   for(const c of $('day').querySelectorAll('input[type=checkbox]'))c.onchange=()=>{if(c.checked)done[c.dataset.id]=1;else{delete done[c.dataset.id];delete log[c.dataset.id]}saveDone();render()};
-  for(const c of $('day').querySelectorAll('select.out'))c.onchange=()=>{const id=c.dataset.id;if(c.value){log[id]={o:c.value,d:today()};done[id]=1}else delete log[id];saveDone();render()};
+  for(const c of $('day').querySelectorAll('input.note-in'))c.oninput=()=>{const l=log[c.dataset.id];if(l){l.n=c.value;saveDone()}};
+  for(const c of $('day').querySelectorAll('select.out'))c.onchange=()=>{const id=c.dataset.id;if(c.value){log[id]={o:c.value,d:today(),n:(log[id]&&log[id].n)||''};done[id]=1}else delete log[id];saveDone();render();if(c.value=='Other (type it)'){const n=$('day').querySelector(`input.note-in[data-id="${id}"]`);if(n)n.focus()}};
   for(const b of $('day').querySelectorAll('button.ai'))b.onclick=()=>talk(b);
 }
 async function talk(b){
@@ -296,7 +298,7 @@ const allRows=()=>Object.entries(week).flatMap(([d,parts])=>parts.flatMap(([k,it
 $('export').addEventListener('click',async()=>{
   const rows=allRows().filter(x=>log[x.id]);
   if(!rows.length){$('msg').textContent='Nothing logged yet. Pick "What happened?" on a donor first.';return}
-  const text='date,constituent_id,contact_type,outcome\n'+rows.map(x=>[log[x.id].d,x.id,/email|card/i.test(log[x.id].o)?'Email or card':/director/i.test(log[x.id].o)?'Internal handoff':'Phone call',log[x.id].o].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n')+'\n';
+  const text='date,constituent_id,contact_type,outcome,note\n'+rows.map(x=>[log[x.id].d,x.id,log[x.id].o=='Sent email or card'?'Email or card':/director/i.test(log[x.id].o)?'Internal handoff':'Phone call',log[x.id].o=='Other (type it)'?'Other':log[x.id].o,log[x.id].n||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n')+'\n';
   let saved=false;
   try{const dl=await window.claude?.use?.('downloads');if(dl){await dl.save({filename:`call-notes-${today()}.csv`,data:new Blob([text],{type:'text/csv'})});saved=true;$('msg').textContent=`Saved ${rows.length} call notes. A staff member types or imports them into Raiser's Edge.`}}catch(e){}
   if(!saved){try{await navigator.clipboard.writeText(text);$('msg').textContent=`Copied ${rows.length} call notes (as spreadsheet rows). Paste into a spreadsheet, then into Raiser's Edge.`}catch(e){$('msg').textContent='Could not save or copy here.'}}
@@ -336,7 +338,7 @@ $('files').addEventListener('change',async e=>{
 });
 $('copy').addEventListener('click',async()=>{
   const lines=[`Donor call list (gifts through ${asOf})`];
-  for(const [d,parts] of Object.entries(week)){lines.push('',d.toUpperCase());for(const [k,it] of parts)for(const x of it){const w=why(x);lines.push(`[${done[x.id]?'x':' '}] ${x.id} - ${label[x.st]} - ${w.s} (${w.how})`)}}
+  for(const [d,parts] of Object.entries(week)){lines.push('',d.toUpperCase());for(const [k,it] of parts)for(const x of it){const w=why(x);lines.push(`[${done[x.id]?'x':' '}] ${x.id} - ${label[x.st]} - ${w.s} (${w.how})${log[x.id]?` >> ${log[x.id].o=='Other (type it)'?'Note':log[x.id].o}${log[x.id].n?': '+log[x.id].n:''}`:''}`)}}
   try{await navigator.clipboard.writeText(lines.join('\n'));$('msg').textContent='Copied. Paste it into an email or a spreadsheet.'}
   catch(e){$('msg').textContent='Copy was blocked here. Select the list and copy it by hand.'}
 });
