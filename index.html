@@ -153,7 +153,8 @@ function csv(t){
 }
 const fyStart=d=>{const y=+d.slice(0,4),m=+d.slice(5,7);return (m>=7?y:y-1)};
 let done={},log={};try{done=JSON.parse(localStorage.getItem('mcfb-done')||'{}');log=JSON.parse(localStorage.getItem('mcfb-log')||'{}')}catch(e){}
-const OUT=['Talked: will give','Talked: not right now','Left voicemail','No answer','Sent email or card','Wants a tour','Passed to Director','Card updated','Asked not to be contacted','Other (type it)'];
+const OUT=['Talked: will give','Talked: not right now','Left voicemail','No answer','Sent an email','Mailed a letter','Sent a card','Sent a text','Met in person','Wants a tour','Passed to Director','Card updated','Asked not to be contacted','Other (type it)'];
+const KIND={'Sent an email':'Email','Mailed a letter':'Letter','Sent a card':'Card','Sent a text':'Text message','Met in person':'In-person visit','Passed to Director':'Internal handoff','Sent email or card':'Email or card','Other (type it)':'Other'};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const saveDone=()=>{try{localStorage.setItem('mcfb-done',JSON.stringify(done));localStorage.setItem('mcfb-log',JSON.stringify(log))}catch(e){}};
 const tps={},shown={};let stats='',skipped=[],zipMap=null,cur=null,capMap=null,week={},asOf='',day='Tuesday',sample=null;
@@ -340,7 +341,7 @@ const allRows=()=>Object.entries(week).flatMap(([d,parts])=>parts.flatMap(([k,it
 $('export').addEventListener('click',async()=>{
   const rows=allRows().filter(x=>log[x.id]);
   if(!rows.length){$('msg').textContent='Nothing logged yet. Pick "What happened?" on a donor first.';return}
-  const text='date,constituent_id,contact_type,outcome,note\n'+rows.map(x=>[log[x.id].d,x.id,log[x.id].o=='Sent email or card'?'Email or card':/director/i.test(log[x.id].o)?'Internal handoff':'Phone call',log[x.id].o=='Other (type it)'?'Other':log[x.id].o,log[x.id].n||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n')+'\n';
+  const text='date,constituent_id,contact_type,outcome,note\n'+rows.map(x=>[log[x.id].d,x.id,KIND[log[x.id].o]||'Phone call',log[x.id].o=='Other (type it)'?'Other':log[x.id].o,log[x.id].n||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n')+'\n';
   let saved=false;
   try{const dl=await window.claude?.use?.('downloads');if(dl){await dl.save({filename:`call-notes-${today()}.csv`,data:new Blob([text],{type:'text/csv'})});saved=true;$('msg').textContent=`Saved ${rows.length} call notes. A staff member types or imports them into Raiser's Edge.`}}catch(e){}
   if(!saved){try{await navigator.clipboard.writeText(text);$('msg').textContent=`Copied ${rows.length} call notes (as spreadsheet rows). Paste into a spreadsheet, then into Raiser's Edge.`}catch(e){$('msg').textContent='Could not save or copy here.'}}
