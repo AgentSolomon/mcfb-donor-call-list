@@ -19,17 +19,16 @@ The week is split into the coordinator's three days:
 - **Thursday:** easy, friendly calls. That's 3 big givers quiet for over a year, 2 thank-yous (top givers who have never had a call), 2 new-donor welcomes and 2 "could give more" donors.
 
 Each row says whether to **call, email or send a card**, based on what contact info is on file. Donors handled by the Development Director say **"Pass to Development Director"**. Each row shows the **last conversation and how it went**. Anyone talked to in the last 2 weeks is skipped. Each row also has:
-- a **done checkbox**
-- a **"What happened?"** picker (will give, voicemail, wants a tour...)
-- an **"Ideas for what to say"** button, where Claude writes three talking points
+- a **"What happened?"** picker (will give, voicemail, wants a tour...). Picking one marks the donor done.
+- a **"What to say?"** button, where Claude writes three talking points
 
-**Save call notes for Raiser's Edge** makes a small spreadsheet (date, donor ID, result) for staff to enter into the donor database. **Write this week's update** has Claude draft the coordinator's weekly note to the Director from totals and IDs only. That takes on part of the Director's ~10 reports a month.
+At the end of the week, **Save call notes** makes a small spreadsheet (date, donor ID, result) for staff to enter into the donor database. **Write update for the Director** has Claude draft the coordinator's weekly note to the Director from totals and IDs only. That takes on part of the Director's ~10 reports a month.
 
 ## How to try it
 1. Open the page: https://claude.ai/artifact/5FMoFz4Ti8Uj8VPyioegRN (or open `index.html` from this repo in a browser).
 2. It loads the sample data on its own and shows this week's list.
-3. To use a real export, click **Load your own export** and pick the donors, gifts and contact-log CSVs together. The files stay in your browser.
-4. Click **Copy this list** and paste it into an email or spreadsheet. A person decides who actually gets called.
+3. For a real week, open **New week? Load new files** and pick the donors, gifts and contact-log CSVs together. The files stay in your browser.
+4. Pick a tab, reach out to each donor, and pick what happened. A person decides who actually gets contacted.
 
 ## What's real and what's faked
 **Works today:**
