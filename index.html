@@ -40,6 +40,17 @@ p{max-width:70ch;color:var(--dim);margin:0 0 12px}
 .how{font-size:13px;color:var(--dim)}
 .note-in{grid-column:2/-1;font:16px/1.4 Inter,sans-serif;border-radius:8px;border:1px solid var(--rose);background:var(--bg);color:var(--ink);padding:10px 12px;width:100%;resize:vertical;margin:6px 0 2px}
 .out{font:14px Inter,sans-serif;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 8px;max-width:100%}
+.more{grid-column:2/-1;margin:6px 0 2px;background:transparent;padding:0}
+.more summary{font-size:14px;color:var(--rose);font-weight:600;padding:4px 0}
+.more dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:8px 0;font-size:14px}
+.more dt{color:var(--dim)}.more dd{margin:0}
+.more .lab{font-size:13px;color:var(--dusk);font-weight:600;margin:10px 0 4px}
+.more .yr{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:13px;color:var(--dim);margin:3px 0}
+.more .yr .bar{margin:0;height:10px}.more .yr b{color:var(--ink);font-weight:600;text-align:right}
+.more .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 20px}
+.more ul{margin:0;padding-left:18px;font-size:13px}.more li{margin:2px 0}
+.row.done .more{opacity:.55}
+@media(max-width:640px){.more .yr{grid-template-columns:minmax(0,1fr) auto}.more .yr .bar{grid-column:1/-1;order:3}}
 .ai{font:600 13px Inter,sans-serif;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--rose);cursor:pointer}
 @media(max-width:640px){.row{grid-template-columns:44px minmax(0,1fr)}.row .why,.row .side,.row .tp{grid-column:2}.row .side{flex-direction:row;align-items:center;flex-wrap:wrap}}
 .tools2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:18px 0}
@@ -154,7 +165,8 @@ function build(donors,gifts,contacts){
   const holA=(cy-1)+'-10-15',holB=(cy-1)+'-12-31';
   const P={};
   for(const g of gifts){
-    const p=P[g.constituent_id]||(P[g.constituent_id]={total:0,largest:0,cur:0,prev:0,prevSame:0,hol:0,last:'',first:'9999',vehicle:''});
+    const p=P[g.constituent_id]||(P[g.constituent_id]={total:0,largest:0,cur:0,prev:0,prevSame:0,hol:0,last:'',first:'9999',vehicle:'',gl:[],fy:{}});
+    p.gl.push([g.gift_date,parseFloat(g.amount)||0,g.payment_method||'']);{const f=fyStart(g.gift_date)+1;p.fy[f]=(p.fy[f]||0)+(parseFloat(g.amount)||0)}
     if(/stock|daf/i.test(g.payment_method||'')&&!p.vehicle)p.vehicle=/stock/i.test(g.payment_method)?'stock':'donor-advised fund';
     const a=parseFloat(g.amount)||0,d=g.gift_date;
     p.total+=a;p.largest=Math.max(p.largest,a);if(d>p.last)p.last=d;if(d<p.first)p.first=d;
@@ -162,7 +174,8 @@ function build(donors,gifts,contacts){
     if(d>=holA&&d<=holB)p.hol+=a;
   }
   const touch={};
-  const talk={};
+  const talk={},convo={};
+  for(const c of contacts)if(c.constituent_id)(convo[c.constituent_id]=convo[c.constituent_id]||[]).push(c);
   for(const c of contacts)if(c.contact_type&&!/thank-you card/i.test(c.contact_type)){touch[c.constituent_id]=true;
     if(!talk[c.constituent_id]||c.date>talk[c.constituent_id].date)talk[c.constituent_id]={date:c.date,what:c.contact_type,outcome:c.outcome||''}}
   const recent=new Date(asOf+'T12:00:00');recent.setDate(recent.getDate()-14);
@@ -174,7 +187,7 @@ function build(donors,gifts,contacts){
     all+=p.total;
     if(/^y/i.test(d.do_not_solicit||''))continue;
     const recentTalk=!!(talk[id]&&talk[id].date>=recentStr);if(recentTalk)skipped.push(id);
-    const base={recentTalk,talk:talk[id]||null,id,zip:(d.zip||'').slice(0,5),type:d.constituent_type||'',...p,met:!!touch[id],owner:d.assigned_to||'',phone:!/^n/i.test(d.has_phone||'y'),email:/^y/i.test(d.has_email||''),monthly:parseFloat(d.monthly_amount)||0};
+    const base={convo:(convo[id]||[]).slice().sort((a,b)=>a.date<b.date?1:-1),since:d.first_gift_date||'',sinceHow:d.first_gift_channel||'',vol:+d.volunteer_hours_last_12_mo||0,events:+d.events_attended||0,recentTalk,talk:talk[id]||null,id,zip:(d.zip||'').slice(0,5),type:d.constituent_type||'',...p,met:!!touch[id],owner:d.assigned_to||'',phone:!/^n/i.test(d.has_phone||'y'),email:/^y/i.test(d.has_email||''),monthly:parseFloat(d.monthly_amount)||0};
     if(/card failed/i.test(d.monthly_status||''))card.push({...base,st:'card'});
     if(p.first>=thisFY)nw.push({...base,st:'new'});
     const sg=signs(base);
@@ -225,6 +238,32 @@ function signs(x){
   if(x.largest>=1000)L.push('one gift of '+usd(x.largest));
   return {n:L.length,max,L,addr:c&&c.hs=='yes'};
 }
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const openMore={};
+function more(x){
+  const gl=x.gl.slice().sort((a,b)=>a[0]<b[0]?1:-1);
+  const cy=fyStart(asOf)+1,yrs=[cy-2,cy-1,cy],mx=Math.max(1,...yrs.map(y=>x.fy[y]||0));
+  const mc={};for(const [d] of gl){const m=+d.slice(5,7)-1;mc[m]=(mc[m]||0)+1}
+  const top=Object.entries(mc).sort((a,b)=>b[1]-a[1]);
+  const usual=top.length&&top[0][1]>1?top.filter(t=>t[1]==top[0][1]).map(t=>MON[t[0]]).join(' and '):'';
+  const pay={};for(const g of gl)pay[g[2]]=(pay[g[2]]||0)+1;const pm=Object.entries(pay).sort((a,b)=>b[1]-a[1])[0];
+  const yl=y=>`July ${y-1} to June ${y}`+(y==cy?' (so far)':'');
+  const rows=[
+    ['Giving since',x.since?`${x.since}${x.sinceHow?' (first gift by '+x.sinceHow.toLowerCase()+')':''}`:gl.length?gl[gl.length-1][0]:'unknown'],
+    ['Total since 2024',`${usd(x.total)} in ${gl.length} gift${gl.length==1?'':'s'} · biggest ${usd(x.largest)}`],
+    usual?['Usually gives in',usual]:null,
+    pm?['Usually pays by',pm[0]]:null,
+    (x.vol||x.events)?['Also',[x.vol?`volunteered ${x.vol} hours this year`:'',x.events?`came to ${x.events} event${x.events==1?'':'s'}`:''].filter(Boolean).join(' · ')]:null
+  ].filter(Boolean);
+  const bars=yrs.map(y=>`<div class="yr"><span>${yl(y)}</span><div class="bar"><i style="width:${Math.round((x.fy[y]||0)/mx*100)}%"></i></div><b>${usd(x.fy[y]||0)}</b></div>`).join('');
+  const gifts=gl.slice(0,4).map(g=>`<li>${esc(g[0])} · ${usd(g[1])} · ${esc(g[2])}</li>`).join('');
+  const talks=x.convo.slice(0,3).map(c=>`<li>${esc(c.date)} · ${esc(c.contact_type)}${c.outcome?': '+esc(c.outcome):''} (${esc(c.staff_role||'')})</li>`).join('');
+  return `<details class="more" data-id="${esc(x.id)}"${openMore[x.id]?' open':''}><summary>More about this donor</summary>
+    <dl>${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    <div class="yrs"><div class="lab">Giving by year</div>${bars}</div>
+    <div class="cols"><div><div class="lab">Last gifts</div><ul>${gifts||'<li>None</li>'}</ul></div><div><div class="lab">Last contacts</div><ul>${talks||'<li>None on record</li>'}</ul></div></div>
+  </details>`;
+}
 function why(x){
   const sg=signs(x);
   const extra=[x.type,sg.addr?'address confirmed (owner lives there)':'',x.talk?`last talk ${x.talk.date}: ${x.talk.outcome||x.talk.what}`:'never had a call or visit',x.owner?'handled by '+x.owner:'not assigned to anyone'].filter(Boolean).join(' · ');
@@ -252,11 +291,12 @@ function render(){
   let n=0;
   $('day').innerHTML=`<div class="dayhead"><h2>${day}</h2><span class="note">${NOTE[day]}</span></div>`+
     week[day].map(([k,items])=>`<h3>${esc(HEAD[k])}</h3><div class="list">`+items.map(x=>{n++;const w=why(x);
-      return `<div class="row${done[x.id]?' done':''}"><input type="checkbox" data-id="${esc(x.id)}" aria-label="Done with ${esc(x.id)}" ${done[x.id]?'checked':''}><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="side"><span class="tag ${cls[x.st]||''}">${label[x.st]}</span><span class="how">${esc(w.how)}</span><select class="out" data-id="${esc(x.id)}" aria-label="What happened with ${esc(x.id)}"><option value="">What happened?</option>${OUT.map(o=>`<option${log[x.id]&&log[x.id].o==o?' selected':''}>${esc(o)}</option>`).join('')}</select>${sample?`<button class="ai" data-k="${esc(x.id)}" aria-expanded="${!!shown[x.id]}">${shown[x.id]?'Hide ideas':'Ideas for what to say'}</button>`:''}</span>${log[x.id]&&log[x.id].o=='Other (type it)'?`<textarea class="note-in" data-id="${esc(x.id)}" maxlength="300" rows="2" placeholder="Type what happened (no names or phone numbers)" aria-label="Note for ${esc(x.id)}">${esc(log[x.id].n||'')}</textarea>`:''}<div class="tp" id="tp-${esc(x.id)}">${shown[x.id]?esc(tps[x.id]||''):''}</div></div>`}).join('')+`</div>`).join('');
+      return `<div class="row${done[x.id]?' done':''}"><input type="checkbox" data-id="${esc(x.id)}" aria-label="Done with ${esc(x.id)}" ${done[x.id]?'checked':''}><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="side"><span class="tag ${cls[x.st]||''}">${label[x.st]}</span><span class="how">${esc(w.how)}</span><select class="out" data-id="${esc(x.id)}" aria-label="What happened with ${esc(x.id)}"><option value="">What happened?</option>${OUT.map(o=>`<option${log[x.id]&&log[x.id].o==o?' selected':''}>${esc(o)}</option>`).join('')}</select>${sample?`<button class="ai" data-k="${esc(x.id)}" aria-expanded="${!!shown[x.id]}">${shown[x.id]?'Hide ideas':'Ideas for what to say'}</button>`:''}</span>${log[x.id]&&log[x.id].o=='Other (type it)'?`<textarea class="note-in" data-id="${esc(x.id)}" maxlength="300" rows="2" placeholder="Type what happened (no names or phone numbers)" aria-label="Note for ${esc(x.id)}">${esc(log[x.id].n||'')}</textarea>`:''}${more(x)}<div class="tp" id="tp-${esc(x.id)}">${shown[x.id]?esc(tps[x.id]||''):''}</div></div>`}).join('')+`</div>`).join('');
   for(const c of $('day').querySelectorAll('input[type=checkbox]'))c.onchange=()=>{if(c.checked)done[c.dataset.id]=1;else{delete done[c.dataset.id];delete log[c.dataset.id]}saveDone();render()};
   for(const c of $('day').querySelectorAll('textarea.note-in'))c.oninput=()=>{const l=log[c.dataset.id];if(l){l.n=c.value;saveDone()}};
   for(const c of $('day').querySelectorAll('select.out'))c.onchange=()=>{const id=c.dataset.id;if(c.value){log[id]={o:c.value,d:today(),n:(log[id]&&log[id].n)||''};done[id]=1}else delete log[id];saveDone();render();if(c.value=='Other (type it)'){const n=$('day').querySelector(`textarea.note-in[data-id="${id}"]`);if(n)n.focus()}};
   for(const b of $('day').querySelectorAll('button.ai'))b.onclick=()=>talk(b);
+  for(const d of $('day').querySelectorAll('details.more'))d.ontoggle=()=>{if(d.open)openMore[d.dataset.id]=1;else delete openMore[d.dataset.id]};
 }
 async function talk(b){
   const x=Object.values(week).flat().flatMap(([,it])=>it).find(r=>r.id==b.dataset.k);if(!x||!sample)return;
