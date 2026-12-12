@@ -16,16 +16,27 @@ Big charities guess how much a donor *could* give by looking at things like home
 The script uses only standard Python and never connects to the internet. Claude never sees names or addresses.
 
 ## Run it
+Point it straight at the zip MCAD gives you. It doesn't need to be unzipped:
 ```
-python3 match_property.py DONOR_ADDRESSES.csv MCAD_FILE.csv capacity_bands.csv
+python3 match_property.py DONOR_ADDRESSES.csv "Certified Appraisal Roll 2026 - 11252026.zip" capacity_bands.csv
 ```
-Try it on the made-up sample:
+It also takes the `*_APPRAISAL_INFO.TXT` file from inside the zip, or a CSV.
+
+**What it reads from the MCAD file.** It reads only these fields, using the 1-based positions in MCAD's Legacy 8.0.33 Appraisal Export Layout:
+- house number (4460-4474)
+- street (1040-1109)
+- ZIP (1140-1149)
+- market value (4214-4227)
+- homestead flag (2609)
+
+It never reads the owner's name or mailing address. If a new year's layout PDF lists different positions, change `FIXED` at the top of the script.
+Try it on the made-up sample, which is in the same fixed-width zip format:
 ```
-python3 match_property.py sample/donor_addresses_FAKE.csv sample/mcad_property_FAKE.csv sample/capacity_bands.csv
+python3 match_property.py sample/donor_addresses_FAKE.csv sample/FAKE_Appraisal_Roll.zip sample/capacity_bands.csv
 ```
 
 ## Before using real data
-- **Get the MCAD file.** MCAD lists "Appraisal Data Exports" at https://mcad-tx.org/appraisal-data-exports. We couldn't open that page from our build machine, so check the format there. Many Texas appraisal districts ship a fixed-width "appraisal export" text file (for example [Travis CAD's layout](https://traviscad.org/wp-content/largefiles/Legacy8.0.25-Appraisal%20Export%20Layout-v2Revised.pdf)). If MCAD's file is fixed-width, save it as a CSV first, or add a small reader. Then set the column names at the top of the script.
+- **Get the MCAD file.** Download the certified appraisal roll from https://mcad-tx.org/appraisal-data-exports. It's a zip of fixed-width text files (about 376 MB for 2026).
 - **Get approval.** The food bank's rules for donor data aren't settled yet. Someone in charge should approve this before it's used.
 - **Know the limits.** Matching misses some donors (P.O. boxes, typos, renters, businesses). A grade is a hint, not a fact. A person decides who to contact.
 

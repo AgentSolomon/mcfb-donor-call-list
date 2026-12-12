@@ -9,13 +9,33 @@ No names, no addresses and no dollar values go into the output.
 
 It uses only Python's standard library and never touches the internet.
 
-  python3 match_property.py DONOR_ADDRESSES.csv MCAD_FILE.csv capacity_bands.csv
+The MCAD file can be:
+  - the zip MCAD gives you (e.g. "Certified Appraisal Roll 2026 - 11252026.zip"),
+    read straight from the zip, no unzipping needed
+  - the *_APPRAISAL_INFO.TXT file from inside it (fixed-width text)
+  - a CSV with the column names below
+
+  python3 match_property.py DONOR_ADDRESSES.csv "Certified Appraisal Roll 2026 - 11252026.zip" capacity_bands.csv
 """
-import csv, re, sys
+import csv, io, re, sys, zipfile
 
 # ---- Column names. Change these to match the real files. ----
 DONOR_ID, DONOR_STREET, DONOR_ZIP = "constituent_id", "street", "zip"
 MCAD_STREET, MCAD_ZIP, MCAD_VALUE = "situs_address", "situs_zip", "market_value"
+
+# ---- MCAD fixed-width layout (Legacy 8.0.33 Appraisal Export Layout).
+# Positions are 1-based and inclusive, from the layout PDF. Check them against
+# the PDF that comes with each year's file. Only these fields are read:
+# the owner's name and mailing address are never touched.
+FIXED = {
+    "house_number": (4460, 4474),
+    "street":       (1040, 1109),   # prefix + street name + suffix
+    "zip":          (1140, 1149),
+    "market_value": (4214, 4227),
+    "homestead":    (2609, 2609),   # 'T' = homestead (owner lives there)
+}
+# Owner name (609-678, 4492-4561) and mailing address are never read.
+# A property can appear once per owner; matching keeps one value per address.
 
 # ---- Bands by home market value (staff can change these). ----
 BANDS = [(1_000_000, "A"), (500_000, "B"), (250_000, "C"), (0, "D")]
@@ -38,16 +58,54 @@ def band(value):
         if value >= floor:
             return letter
 
+def field(line, name):
+    a, b = FIXED[name]
+    return line[a - 1:b].strip()
+
+def read_fixed(lines):
+    """Yield (street, zip, value, homestead) from fixed-width lines."""
+    for line in lines:
+        if len(line) < 1150:
+            continue
+        line = line.rstrip("\r\n").ljust(4479)
+        try:
+            value = float(field(line, "market_value") or 0)
+        except ValueError:
+            continue
+        street = f'{field(line, "house_number")} {field(line, "street")}'
+        yield street, field(line, "zip"), value, field(line, "homestead") == "T"
+
+def read_csv(f):
+    for row in csv.DictReader(f):
+        try:
+            value = float(row[MCAD_VALUE].replace(",", "").replace("$", ""))
+        except ValueError:
+            continue
+        yield row[MCAD_STREET], row[MCAD_ZIP], value, False
+
+def properties(path):
+    if path.lower().endswith(".zip"):
+        z = zipfile.ZipFile(path)
+        names = [n for n in z.namelist() if n.upper().endswith("APPRAISAL_INFO.TXT")]
+        if not names:
+            sys.exit("No *_APPRAISAL_INFO.TXT file inside the zip.")
+        with z.open(names[0]) as raw:
+            yield from read_fixed(io.TextIOWrapper(raw, encoding="latin-1"))
+    elif path.lower().endswith(".txt"):
+        with open(path, encoding="latin-1") as f:
+            yield from read_fixed(f)
+    else:
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            yield from read_csv(f)
+
 def main(donor_file, mcad_file, out_file):
-    homes = {}
-    with open(mcad_file, newline="", encoding="utf-8-sig") as f:
-        for row in csv.DictReader(f):
-            try:
-                value = float(row[MCAD_VALUE].replace(",", "").replace("$", ""))
-            except ValueError:
-                continue
-            key = clean(row[MCAD_STREET], row[MCAD_ZIP])
-            homes[key] = max(value, homes.get(key, 0))
+    homes = {}      # address -> (is homestead, value); a homestead beats a rental at the same address
+    for street, zipcode, value, hs in properties(mcad_file):
+        if not street.strip() or value <= 0:
+            continue
+        key = clean(street, zipcode)
+        homes[key] = max((hs, value), homes.get(key, (False, 0)))
+    homes = {k: v for k, (_, v) in homes.items()}
 
     counts = {}
     with open(donor_file, newline="", encoding="utf-8-sig") as f, \
