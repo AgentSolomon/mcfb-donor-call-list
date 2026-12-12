@@ -26,7 +26,7 @@ p{max-width:70ch;color:var(--dim);margin:0 0 12px}
 .days button[aria-selected=true]{background:var(--rose);color:#1a0f1f;border-color:var(--rose)}
 .dayhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin:14px 0 4px}
 .list{display:grid;gap:10px}
-.row{display:grid;grid-template-columns:44px 7em minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--card);border-radius:12px;padding:10px 16px}
+.row{display:grid;grid-template-columns:7em minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--card);border-radius:12px;padding:10px 16px}
 .row.done{opacity:.55}
 .row.done .why{text-decoration:line-through}
 .row.done .out{border-color:var(--rose)}
@@ -34,14 +34,14 @@ p{max-width:70ch;color:var(--dim);margin:0 0 12px}
 .row .id{font-weight:600;font-variant-numeric:tabular-nums}
 .row .why small{display:block;color:var(--dim);font-size:13px}
 .row .side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-.row .tp{grid-column:2/-1;color:var(--ink);font-size:15px;white-space:pre-wrap;border-left:3px solid var(--rose);padding:4px 0 4px 12px;margin:6px 0 4px}
+.row .tp{grid-column:1/-1;color:var(--ink);font-size:15px;white-space:pre-wrap;border-left:3px solid var(--rose);padding:4px 0 4px 12px;margin:6px 0 4px}
 .row .tp:empty{display:none}
 .tag{font-size:13px;padding:4px 10px;border-radius:20px;background:var(--rose);color:#1a0f1f;font-weight:600;white-space:nowrap}
 .tag.soft{background:var(--dusk);color:#fff}.tag.thx{background:#fff;color:#1a0f1f}
 .how{font-size:13px;color:var(--dim)}
 .out{font:14px Inter,sans-serif;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 8px;max-width:100%}
 .ai{font:600 13px Inter,sans-serif;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--rose);cursor:pointer}
-@media(max-width:640px){.row{grid-template-columns:44px minmax(0,1fr)}.row .why,.row .side,.row .tp{grid-column:2}.row .side{flex-direction:row;align-items:center;flex-wrap:wrap}}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr)}.row .why,.row .side,.row .tp{grid-column:1}.row .side{flex-direction:row;align-items:center;flex-wrap:wrap}}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
 button,label.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 button.main{background:var(--rose);color:#1a0f1f;border-color:var(--rose)}
@@ -57,7 +57,7 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 <body>
 <main>
 <h1>Who to call this week</h1>
-<p><b>How to use:</b> 1. Pick today's tab. 2. Reach out to each donor, top to bottom. 3. Pick what happened, and the box gets checked.</p>
+<p><b>How to use:</b> 1. Pick today's tab. 2. Reach out to each donor, top to bottom. 3. Pick what happened.</p>
 <p id="lede">Loading…</p>
 <p id="msg" role="status"></p>
 
@@ -254,7 +254,7 @@ function render(){
   let n=0;
   $('day').innerHTML=`<div class="dayhead"><h2>${day}</h2><span class="note">${NOTE[day]}</span></div>`+
     week[day].map(([k,items])=>`<h3>${esc(HEAD[k])}</h3><div class="list">`+items.map(x=>{n++;const w=why(x);
-      return `<div class="row${done[x.id]?' done':''}"><input type="checkbox" data-id="${esc(x.id)}" aria-label="Done with ${esc(x.id)}" ${done[x.id]?'checked':''}><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="side"><span class="tag ${cls[x.st]||''}">${label[x.st]}</span><span class="how">${esc(w.how)}</span><select class="out" data-id="${esc(x.id)}" aria-label="What happened with ${esc(x.id)}"><option value="">What happened?</option>${OUT.map(o=>`<option${log[x.id]&&log[x.id].o==o?' selected':''}>${esc(o)}</option>`).join('')}</select>${sample?`<button class="ai" data-k="${esc(x.id)}" aria-expanded="${!!shown[x.id]}">${shown[x.id]?'Hide ideas':'What to say?'}</button>`:''}</span><div class="tp" id="tp-${esc(x.id)}">${shown[x.id]?esc(tps[x.id]||''):''}</div></div>`}).join('')+`</div>`).join('');
+      return `<div class="row${done[x.id]?' done':''}"><span class="id">${esc(x.id)}</span><span class="why">${esc(w.s)}<small>${esc(w.extra)}</small></span><span class="side"><span class="tag ${cls[x.st]||''}">${label[x.st]}</span><span class="how">${esc(w.how)}</span><select class="out" data-id="${esc(x.id)}" aria-label="What happened with ${esc(x.id)}"><option value="">What happened?</option>${OUT.map(o=>`<option${log[x.id]&&log[x.id].o==o?' selected':''}>${esc(o)}</option>`).join('')}</select>${sample?`<button class="ai" data-k="${esc(x.id)}" aria-expanded="${!!shown[x.id]}">${shown[x.id]?'Hide ideas':'What to say?'}</button>`:''}</span><div class="tp" id="tp-${esc(x.id)}">${shown[x.id]?esc(tps[x.id]||''):''}</div></div>`}).join('')+`</div>`).join('');
   for(const c of $('day').querySelectorAll('input[type=checkbox]'))c.onchange=()=>{if(c.checked)done[c.dataset.id]=1;else{delete done[c.dataset.id];delete log[c.dataset.id]}saveDone();render()};
   for(const c of $('day').querySelectorAll('select.out'))c.onchange=()=>{const id=c.dataset.id;if(c.value){log[id]={o:c.value,d:today()};done[id]=1}else{delete log[id];delete done[id]}saveDone();render()};
   for(const b of $('day').querySelectorAll('button.ai'))b.onclick=()=>talk(b);
