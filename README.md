@@ -56,6 +56,7 @@ Math in code, words from Claude. Every flag and number on the list is plain math
 - The development director agrees on the thresholds.
 
 ## What we'd build next
+- **Connect to Raiser's Edge through its official API (Blackbaud SKY API).** Today staff export three files each week and load them by hand. Next, the tool would pull those lists itself each Monday, read-only. Call notes would still come out as a file that a person checks and imports. Nothing would write into Raiser's Edge on its own, so a human still approves every change.
 - Carry unfinished calls into next week's list automatically.
 - Read MCAD's real export format directly, and test the match rate on real addresses (with the food bank's approval).
 
