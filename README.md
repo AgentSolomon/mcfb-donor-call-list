@@ -7,6 +7,13 @@
 ## In one line
 A weekly list of donor IDs for the part-time Donor Relations Coordinator: about 23 calls split into Tuesday, Wednesday and Thursday, plus a short hand-off list for the Development Director. Each ID has a one-line reason in plain words.
 
+## How the county home-value check works (offline, no Claude)
+- **Where the data comes from:** the Montgomery Central Appraisal District (MCAD) posts its certified appraisal roll as a free public download (https://mcad-tx.org/appraisal-data-exports). Anyone can get it.
+- **Where it runs:** `local_match/match_property.py` runs on the food bank's own computer. It is plain Python with no internet calls and no AI. It never calls Claude.
+- **What stays private:** donor names and addresses stay on that computer. They never go to Claude, to this page, or to anyone else. The script does not read the owner-name columns in the MCAD file at all.
+- **What comes out:** only a donor ID and a home-value grade (A = $1M+, B = $500K+, C = $250K+, D = under). That small file is the only thing the page loads.
+- **In this demo:** the contest donors are made up, so they have no real addresses. The grades you see are marked "sample" and come from fake addresses and a fake property file in `local_match/sample/`. We did run the script on the real 2026 MCAD roll on a local Mac to prove it reads the real format (300,986 addresses in about 4 seconds), using only fake donor addresses.
+
 ## Who it's for
 **Staff owner: the Donor Relations Coordinator** (part-time, Tuesday to Thursday). Right now they pull lists from Raiser's Edge by hand. With this, they open one page and get this week's calls, biggest dollars at risk first. The Development Director gets their own short list of the big donors they handle.
 
