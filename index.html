@@ -42,7 +42,7 @@ p{max-width:70ch;color:var(--dim);margin:0 0 12px}
 .tried{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:8px 16px;border:1px dashed var(--line);border-radius:12px;color:var(--dim);font-size:14px}.tried b{color:var(--ink);font-family:ui-monospace,monospace}
 .eod{margin:16px 0 4px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.eod span{font-size:13px;color:var(--dim)}
 .nextwk{margin-top:14px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;color:var(--dim);font-size:14px}
-.how{font-size:13px;color:var(--dim)}
+.how{font-size:13px;color:var(--dim);max-width:22em;text-align:right}
 .note-in{grid-column:2/-1;font:16px/1.4 Inter,sans-serif;border-radius:8px;border:1px solid var(--rose);background:var(--bg);color:var(--ink);padding:10px 12px;width:100%;resize:vertical;margin:6px 0 2px}
 .out{font:14px Inter,sans-serif;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 8px;max-width:100%}
 .more{grid-column:2/-1;margin:6px 0 2px;background:transparent;padding:0}
@@ -57,7 +57,7 @@ p{max-width:70ch;color:var(--dim);margin:0 0 12px}
 .row.done .more{opacity:.55}
 @media(max-width:640px){.more .yr{grid-template-columns:minmax(0,1fr) auto}.more .yr .bar{grid-column:1/-1;order:3}}
 .ai{font:600 13px Inter,sans-serif;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--rose);cursor:pointer}
-@media(max-width:640px){.row{grid-template-columns:44px minmax(0,1fr)}.row .why,.row .side,.row .tp{grid-column:2}.row .side{flex-direction:row;align-items:center;flex-wrap:wrap}}
+@media(max-width:640px){.how{text-align:left}.row{grid-template-columns:44px minmax(0,1fr)}.row .why,.row .side,.row .tp{grid-column:2}.row .side{flex-direction:row;align-items:center;flex-wrap:wrap}}
 .tools2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:18px 0}
 .tools2 div{display:flex;flex-direction:column;gap:6px;background:var(--card);border-radius:12px;padding:12px}
 .tools2 span{font-size:13px;color:var(--dim)}
@@ -129,6 +129,7 @@ ol li,ul li{color:var(--dim);margin-bottom:6px}
 <li><b>Handled by the Development Director</b>: those rows say "Pass to Development Director" so the coordinator flags them instead of calling out of the blue.</li>
 <li><b>What happened?</b> Pick a result after each call. "Save call notes" makes a spreadsheet (date, donor ID, result) that staff enter into Raiser's Edge. "Write this week's update" has Claude draft a short note to the Director from the totals and donor IDs only.</li>
 <li>Checkmarks are saved in this browser only. Nothing is sent and nothing changes in Raiser's Edge.</li>
+<li><b>Best way to reach them</b>: the row reads past contact notes. If they asked for email or mail only, never pick up the phone, or only talk at tours and events, the row says so. Staff can record "Prefers email, not calls" or "Asked for mail only" under What happened?, and it goes into the call notes for Raiser's Edge so it's remembered next time.</li>
 <li><b>Calls that don't get made</b>: "Done for today" moves anyone not reached to the top of the next work day (Thursday's go to next Tuesday). "No answer" or "Left voicemail" brings them back 2 work days later. After 3 tries with no answer, the row says to send a card or email instead.</li>
 <li><b>Next step we'd build</b>: connect to Raiser's Edge through its official API (Blackbaud SKY API) so the lists load by themselves each week, read-only. Call notes would still be checked by a person before they go into Raiser's Edge.</li>
 </ol>
@@ -165,7 +166,7 @@ const NEXT1={Tuesday:'Wednesday',Wednesday:'Thursday',Thursday:'next'},NEXT2={Tu
 const RETRY=['No answer','Left voicemail'],MAX_TRIES=3;
 const dayName=d=>d=='next'?'next Tuesday':d;
 let BASE={};
-const OUT=['Talked: will give','Talked: not right now','Left voicemail','No answer','Sent an email','Mailed a letter','Sent a card','Sent a text','Met in person','Wants a tour','Passed to Director','Card updated','Asked not to be contacted','Other (type it)'];
+const OUT=['Talked: will give','Talked: not right now','Left voicemail','No answer','Sent an email','Mailed a letter','Sent a card','Sent a text','Met in person','Wants a tour','Passed to Director','Card updated','Prefers email, not calls','Asked for mail only','Asked not to be contacted','Other (type it)'];
 const KIND={'Sent an email':'Email','Mailed a letter':'Letter','Sent a card':'Card','Sent a text':'Text message','Met in person':'In-person visit','Passed to Director':'Internal handoff','Sent email or card':'Email or card','Other (type it)':'Other'};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const saveDone=()=>{try{localStorage.setItem('mcfb-done',JSON.stringify(done));localStorage.setItem('mcfb-log',JSON.stringify(log));localStorage.setItem('mcfb-move',JSON.stringify(move));localStorage.setItem('mcfb-tries',JSON.stringify(tries))}catch(e){}};
@@ -289,6 +290,16 @@ function more(x){
     <div class="cols"><div><div class="lab">Last gifts</div><ul>${gifts||'<li>None</li>'}</ul></div><div><div class="lab">Last contacts</div><ul>${talks||'<li>None on record</li>'}</ul></div></div>
   </details>`;
 }
+// Best way to reach someone, from past contact notes (and this week's picks).
+function pref(x){
+  const notes=[...(x.convo||[]).map(c=>c.outcome||''),log[x.id]?log[x.id].o:''];
+  if(notes.some(o=>/mail only/i.test(o)))return 'mail';
+  if(notes.some(o=>/prefers email|not calls|no calls|don'?t call/i.test(o)))return 'email';
+  const calls=(x.convo||[]).filter(c=>/phone call/i.test(c.contact_type||''));
+  if(calls.length&&calls.every(c=>/no answer|voicemail/i.test(c.outcome||'')))return 'nopickup';
+  const good=(x.convo||[]).filter(c=>!/thank-you card|failed-card/i.test(c.contact_type||'')&&!/no answer|voicemail|^sent$/i.test(c.outcome||''));
+  if(good.length&&good.every(c=>/tour|meeting|event/i.test(c.contact_type||'')))return 'inperson';
+  return ''}
 function why(x){
   const sg=signs(x);
   const extra=[x.type,sg.addr?'address confirmed (owner lives there)':'',x.talk?`last talk ${x.talk.date}: ${x.talk.outcome||x.talk.what}`:'never had a call or visit',x.owner?'handled by '+x.owner:'not assigned to anyone'].filter(Boolean).join(' · ');
@@ -301,7 +312,10 @@ function why(x){
   else if(x.st=='cap')s=`${sg.n} of ${sg.max} signs say they could give more: ${sg.L.join(', ')}. Has given ${usd(x.total)} since 2024.`;
   else if(x.st=='quiet')s=`Gave ${usd(x.total)} since 2024. Last gift ${x.last}.`;
   else s=`Gave ${usd(x.total)} since 2024 (${usd(x.cur)} this year). On track.`;
-  const how=/director/i.test(x.owner)?'Pass to Development Director':x.phone?'Call':x.email?'Email (no phone on file)':'Send a card (no phone or email)';
+  const pf=pref(x);
+  const best={email:x.email?'Best way: email. They asked not to be called.':'Best way: a letter. They asked not to be called.',mail:'Best way: a letter. They asked for mail only.',nopickup:x.email?'Best way: email. Calls usually go unanswered.':'Best way: a card. Calls usually go unanswered.',inperson:'Best way: in person. Invite them to a tour or event.'}[pf]||'';
+  let how=/director/i.test(x.owner)?'Pass to Development Director':x.phone?'Call':x.email?'Email (no phone on file)':'Send a card (no phone or email)';
+  if(best)how=/director/i.test(x.owner)?how+'. '+best:best;
   const cross=(capMap||zipMap)&&x.st!='cap'&&sg.n?`Signs they could give more: ${sg.n} of ${sg.max} (${sg.L.join(', ')})`:'';
   return {s,extra:[extra,cross].filter(Boolean).join(' · '),how};
 }
