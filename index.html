@@ -205,7 +205,7 @@ function signs(x){
 }
 function why(x){
   const sg=signs(x);
-  const extra=[x.type,sg.addr?'address confirmed (owner lives there)':'',x.met?'':'never had a call or visit',x.owner?'owner: '+x.owner:'no staff owner'].filter(Boolean).join(' · ');
+  const extra=[x.type,sg.addr?'address confirmed (owner lives there)':'',x.met?'':'never had a call or visit',x.owner?'handled by '+x.owner:'not assigned to anyone'].filter(Boolean).join(' · ');
   let s;
   if(x.st=='due')s=`Gave ${usd(x.hol)} last holiday season. Nothing yet this year.`;
   else if(x.st=='lapsed')s=`Gave ${usd(x.prev)} last year. Nothing yet this year.`;
