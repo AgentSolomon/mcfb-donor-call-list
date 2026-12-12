@@ -118,7 +118,7 @@ def main(donor_file, mcad_file, out_file):
             counts[b] = counts.get(b, 0) + 1
             w.writerow([row[DONOR_ID], b])          # ID and band only
 
-    print(f"Read {len(homes):,} properties. Wrote {out_file}.")
+    print(f"Read {len(homes):,} property addresses. Wrote {out_file}.")
     for b in ["A", "B", "C", "D", "no match"]:
         print(f"  {b:>8}: {counts.get(b, 0)} donors")
 
